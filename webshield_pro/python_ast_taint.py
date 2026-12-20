@@ -402,12 +402,20 @@ class FunctionTaintAnalyzer:
         if isinstance(v, SymVal):
             return v
         if isinstance(v, list):
-            if any(isinstance(x, SymVal) and x.tainted for x in v):
-                return SymVal.taint()
+            tainted_items = [x for x in v if isinstance(x, SymVal) and x.tainted]
+            if tainted_items:
+                san = tainted_items[0].sanitizers
+                for ti in tainted_items[1:]:
+                    san = san & ti.sanitizers
+                return SymVal.taint(san)
             return SymVal.unknown()
         if isinstance(v, dict):
-            if any(isinstance(x, SymVal) and x.tainted for x in v.values()):
-                return SymVal.taint()
+            tainted_vals = [x for x in v.values() if isinstance(x, SymVal) and x.tainted]
+            if tainted_vals:
+                san = tainted_vals[0].sanitizers
+                for tv in tainted_vals[1:]:
+                    san = san & tv.sanitizers
+                return SymVal.taint(san)
             return SymVal.unknown()
         return SymVal.unknown()
 
@@ -439,10 +447,24 @@ class FunctionTaintAnalyzer:
         if fname == "request_wrapper":
             return SymVal.unknown("REQUEST_WRAPPER")
 
-        # 2. Container operations (`list.append`, `list.pop`, `dict.get`, `ConfigParser`)
+        # 2. Container operations (`list.append`, `list.pop`, `dict.get`, `ConfigParser`, `io.StringIO/BytesIO`)
+        if fname in ("StringIO", "BytesIO") and ("io" in base or base == ""):
+            return {"__stream_buf__": args_sym[0] if args_sym else SymVal.from_const("")}
         if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
             cname = node.func.value.id
             cval = self.env.get(cname)
+            if isinstance(cval, dict) and "__stream_buf__" in cval:
+                if fname in ("write", "writelines") and args_sym:
+                    prev = cval["__stream_buf__"]
+                    cur = args_sym[0]
+                    if prev.tainted or cur.tainted:
+                        san = (prev.sanitizers if prev.tainted else frozenset({"HTML", "SQL", "PATH", "XPATH_QUOTE"})) & (
+                            cur.sanitizers if cur.tainted else frozenset({"HTML", "SQL", "PATH", "XPATH_QUOTE"})
+                        )
+                        cval["__stream_buf__"] = SymVal.taint(san)
+                    return SymVal.from_const(None)
+                if fname == "getvalue":
+                    return cval["__stream_buf__"]
             if isinstance(cval, list):
                 if fname == "append" and args_sym:
                     cval.append(args_sym[0])
@@ -470,11 +492,17 @@ class FunctionTaintAnalyzer:
         if fname == "ConfigParser":
             return {}
 
-        # 3. Sanitizers
+        # 3. Sanitizers (`html.escape`, `markupsafe.escape`, `os.path.basename`, LDAP escape, XML/XPath quote escape)
         if fname in ("escape_for_html", "escape") and ("html" in base or "utils" in base or "markupsafe" in base or base == ""):
             if args_sym and args_sym[0].tainted:
                 return SymVal.taint(args_sym[0].sanitizers | frozenset({"HTML"}))
             return SymVal.from_const("escaped")
+        if fname == "replace" and isinstance(node.func, ast.Attribute) and len(args_sym) >= 2:
+            recv = self._as_sym(self.eval_expr(node.func.value))
+            if recv.tainted and args_sym[0].has_const and args_sym[1].has_const:
+                old_s, new_s = str(args_sym[0].const), str(args_sym[1].const)
+                if old_s == "'" and ("&apos;" in new_s or old_s not in new_s):
+                    return SymVal.taint(recv.sanitizers | frozenset({"XPATH_QUOTE"}))
         if fname == "basename" and "path" in base:
             if args_sym and args_sym[0].tainted:
                 return SymVal.taint(args_sym[0].sanitizers | frozenset({"PATH"}))
@@ -541,9 +569,9 @@ class FunctionTaintAnalyzer:
             if sec_kw is None or (sec_kw.has_const and sec_kw.const is False):
                 self._add_finding(614, "securecookie", "MEDIUM", "Cookie set with `secure=False` or missing `Secure` flag (CWE-614)", ln)
 
-        # CWE-22: Path Traversal (`open`, `codecs.open`, `io.open`, `Path.exists/read_text/read_bytes/write_text/unlink`, `os.remove/unlink`)
+        # CWE-22: Path Traversal (`open`, `codecs.open`, `io.open`, `os.path.exists/isfile/isdir`, `Path.*`, `os.remove/unlink`)
         if (fname == "open" and base in ("", "codecs", "io", "os")) or (
-            fname in ("remove", "unlink", "rmdir", "listdir") and "os" in base
+            fname in ("remove", "unlink", "rmdir", "listdir", "exists", "isfile", "isdir", "lexists", "stat") and ("os" in base or "path" in base)
         ):
             if args_sym and self._is_unescaped_taint(args_sym[0], "PATH"):
                 self._add_finding(22, "pathtraver", "HIGH", "Untrusted input flows into filesystem path operation (CWE-22)", ln)

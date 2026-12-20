@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-WebShield Pro v3.1 (Global Edition) — White-Knight Anti-AI-Hacker & Privacy Compliance Suite
+WebShield Pro v3.2 (Global Edition) — White-Knight Anti-AI-Hacker & Privacy Compliance Suite
 ============================================================================================
 100% Pure Python 3.10+ stdlib. Zero unauthorized intrusive fuzzing (compliant with US CFAA,
 UK CMA, EU NIS2/GDPR, SG CMA/PDPA, and HK Cap. 106 s.27A / Cap. 200 s.161 / PDPO 2026).
@@ -567,7 +567,7 @@ location ~* \.(?:sql|bak|env|map|sqlite|pem)$ { deny all; return 404; }
   pre{{background:#0F172A;color:#F8FAFC;padding:12px;border-radius:5px;overflow-x:auto;font-size:12px}}
 </style></head><body>
 <div class="hdr">
-  <div style="font-family:Consolas,monospace;font-size:12px;color:#1E40AF;font-weight:700">WEBSHIELD PRO v3.1 · GLOBAL WHITE-KNIGHT DEFENSIVE ASSESSMENT (EN / 繁體中文)</div>
+  <div style="font-family:Consolas,monospace;font-size:12px;color:#1E40AF;font-weight:700">WEBSHIELD PRO v3.2 · GLOBAL WHITE-KNIGHT DEFENSIVE ASSESSMENT (EN / 繁體中文)</div>
   <h1 style="margin:6px 0">Anti-AI-Intrusion &amp; Global Data-Privacy Readiness Report — {html.escape(company_name)}</h1>
   <div>Target: <code>{html.escape(str(report['target']))}</code> · Defense Score: <strong>{report['defense_score_100']}/100 (Grade {report['letter_grade']})</strong> · Latency: {report['audit_latency_ms']} ms</div>
 </div>
@@ -593,7 +593,7 @@ location ~* \.(?:sql|bak|env|map|sqlite|pem)$ { deny all; return 404; }
 
 
 def cli_main() -> None:
-    ap = argparse.ArgumentParser(description="WebShield Pro v3.1 — Global Authorized Website Security & Privacy Auditor")
+    ap = argparse.ArgumentParser(description="WebShield Pro v3.2 — Global Authorized Website Security & Privacy Auditor")
     ap.add_argument("--local-project", help="Path to local web application source folder (100% offline)")
     ap.add_argument("--passive-url", help="Authorized HTTPS URL that you own or have permission to inspect passively")
     ap.add_argument("--i-own-or-have-permission", action="store_true", help="Mandatory legal ownership attestation")

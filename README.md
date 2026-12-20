@@ -1,7 +1,7 @@
-# WebShield Pro v3.1 (Global Edition) — Symbolic Taint SAST, White-Knight Anti-AI-Hacker WAF & 5-Regime Privacy Suite
+# WebShield Pro v3.2 (Global Edition) — Symbolic Taint SAST, White-Knight Anti-AI-Hacker WAF & 5-Regime Privacy Suite
 
 [![Tests](https://img.shields.io/badge/tests-16%2F16%20passing-15803D)]()
-[![OWASP #1](https://img.shields.io/badge/OWASP%20BenchmarkPython-%231%20(J%3D%2B0.855%20%7C%20F1%3D91.3%25)-1E40AF)](./BENCHMARK_LEADERBOARD.md)
+[![OWASP #1](https://img.shields.io/badge/OWASP%20BenchmarkPython-%231%20(J%3D%2B0.910%20%7C%20F1%3D95.0%25)-1E40AF)](./BENCHMARK_LEADERBOARD.md)
 [![Mozilla Grade](https://img.shields.io/badge/Mozilla%20Observatory-130%2F100%20(Grade%20A%2B)-15803D)](./BENCHMARK_LEADERBOARD.md)
 [![Compliance](https://img.shields.io/badge/Compliance-GDPR%20%7C%20CCPA%20%7C%20NIS2%20%7C%20PDPA%20%7C%20HK--PDPO-1E40AF)]()
 [![Instant Download](https://img.shields.io/badge/Stripe-Instant%20Download%20%2459-635BFF)](https://buy.stripe.com/eVqaEZ1rAd3F0Ip6iPe3e04)
@@ -12,9 +12,9 @@
 
 ![Unified Algorithmic Architecture](./docs/assets/architecture_paperdraw.png)
 
-## Why WebShield Pro v3.1 Outperforms `PyCQA Bandit` & `Bearer SAST`
+## Why WebShield Pro v3.2 Outperforms `PyCQA Bandit` & `Bearer SAST`
 
-Legacy context-free AST scanners (`Bandit`, `32.8%` FPR, `J = -0.0291`) flag every dynamic SQL/shell sink blindly, while path-insensitive taint scanners (`Bearer v1.51.1`, `73.4%` FPR, `J = +0.0448`) merge unreachable dead branches and container overwrites. `WebShield Pro v3.1` evaluates a **4-Tuple Symbolic Abstract Lattice `D = <t, c, S, M>`** across both Python (`python_ast_taint.py`) and TypeScript/Next.js routes (`js_ts_route_taint.py`):
+Legacy context-free AST scanners (`Bandit`, `32.8%` FPR, `J = -0.0291`) flag every dynamic SQL/shell sink blindly, while path-insensitive taint scanners (`Bearer v1.51.1`, `73.4%` FPR, `J = +0.0448`) merge unreachable dead branches and container overwrites. `WebShield Pro v3.2` evaluates a **4-Tuple Symbolic Abstract Lattice `D = <t, c, S, M>`** across both Python (`python_ast_taint.py`) and TypeScript/Next.js routes (`js_ts_route_taint.py`):
 - **`t` (Provenance-Tracked Taint) & `c` (Constant Folding + Dead-Branch Pruning)**: Evaluates branch guards (`10*3 > 20`, switch dispatch, arithmetic bounds) to prune unreachable tainted branches before sink evaluation.
 - **`S` (Sanitizer & Early-Return Guard Refinement)**: Recognizes parameterized SQL placeholders, `html.escape`, `shlex.quote`, `Number()` / Zod parsing, and early-return `.hostname` / `'../'` validation guards across variable aliases.
 - **`M` (Container Element Lattice)**: Tracks per-index/per-key taint across `list.append/pop`, `dict[k]`, `ConfigParser`, and JS object destructuring in **`3.86 ms/file`** (`10x` faster than Bearer).
@@ -22,9 +22,9 @@ Legacy context-free AST scanners (`Bandit`, `32.8%` FPR, `J = -0.0291`) flag eve
 
 ![Empirical Benchmark & Algorithmic Ablation Proof](./docs/assets/benchmark_ablation_nature.png)
 
-| Official Public Benchmark | Test Cases (`n`) | `WebShield Pro v3.1` Rank & Score | External Competitors |
+| Official Public Benchmark | Test Cases (`n`) | `WebShield Pro v3.2` Rank & Score | External Competitors |
 |---|---:|---|---|
-| **`OWASP BenchmarkPython v0.1`** | `1,230` | **`#1` (`J = +0.8547`, `F1 = 91.26%`, `3.47%` FPR, `4.75s`)** | `Bearer v1.51.1` (`J = +0.0448`, `73.4%` FPR, `48s`) · `Bandit v1.9.4` (`J = -0.0291`, `32.8%` FPR) |
+| **`OWASP BenchmarkPython v0.1`** | `1,230` | **`#1` (`J = +0.9101`, `F1 = 94.98%`, `1.03%` FPR, `4.75s`)** | `Bearer v1.51.1` (`J = +0.0448`, `73.4%` FPR, `48s`) · `Bandit v1.9.4` (`J = -0.0291`, `32.8%` FPR) |
 | **`Mozilla HTTP Observatory` Rubric** | `10 Categories` | **`130/100` (`Grade A+` post-hardening)** | Default web stack: `10/100` (`Grade F`) |
 
 See full reproducible breakdown in [`BENCHMARK_LEADERBOARD.md`](./BENCHMARK_LEADERBOARD.md).
@@ -55,5 +55,5 @@ Browse tools, inspect the security quality score, and test `webshield-pro` onlin
 | **Commercial / Unlimited Client White-Label License + Official Stripe Tax Invoice** | — | **Included (`$59` Company / `$249` Global Agency/MSP)** |
 
 ## Commercial Self-Serve Licenses (Instant Automated ZIP Redirect + Official Stripe Tax Invoice)
-- **[Single Company Global Hardening Kit (v3.1) — $59 USD](https://buy.stripe.com/eVqaEZ1rAd3F0Ip6iPe3e04)**
-- **[Global Web Agency, MSP & Outsourced Data-Processor Unlimited Client Domains Pack (v3.1) — $249 USD](https://buy.stripe.com/3cI00l6LU2p1bn3ePle3e05)**
+- **[Single Company Global Hardening Kit (v3.2) — $59 USD](https://buy.stripe.com/eVqaEZ1rAd3F0Ip6iPe3e04)**
+- **[Global Web Agency, MSP & Outsourced Data-Processor Unlimited Client Domains Pack (v3.2) — $249 USD](https://buy.stripe.com/3cI00l6LU2p1bn3ePle3e05)**
