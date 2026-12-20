@@ -5,7 +5,7 @@
 [![Mozilla Grade](https://img.shields.io/badge/Mozilla%20Observatory-130%2F100%20(Grade%20A%2B)-15803D)](./BENCHMARK_LEADERBOARD.md)
 [![Compliance](https://img.shields.io/badge/Compliance-GDPR%20%7C%20CCPA%20%7C%20NIS2%20%7C%20PDPA%20%7C%20HK--PDPO-1E40AF)]()
 [![Instant Download](https://img.shields.io/badge/Stripe-Instant%20Download%20%2459-635BFF)](https://buy.stripe.com/eVqaEZ1rAd3F0Ip6iPe3e04)
-[![dekantechnologies/webshield-pro MCP server](https://glama.ai/mcp/servers/dekantechnologies/webshield-pro/badges/score.svg)](https://glama.ai/mcp/servers/dekantechnologies/webshield-pro)
+[![MCP Ready](https://img.shields.io/badge/MCP-JSON--RPC%202.0%20Stdio%20Server-0F172A)](./webshield_pro/webshield_mcp_server.py)
 
 **100% authorized passive & offline pre-deploy security suite protecting Python (Flask/FastAPI/Django) and TypeScript/JavaScript (Next.js App Router/Express/Prisma) web applications against autonomous AI exploit frameworks (`PentAGI`, `Nuclei`, LLM Denial-of-Wallet bots) — achieving `#1` rank on official `OWASP BenchmarkPython (n = 1,230)` and auto-generating 7 drop-in remediation files.**
 
@@ -35,7 +35,8 @@ uvx --from git+https://github.com/dekantechnologies/webshield-pro webshield --lo
 ```
 
 - **Live Free Browser Grader**: https://dekantechnologies.github.io/webshield-pro/
-- **Glama MCP Directory & Online Inspector**: [dekantechnologies/webshield-pro](https://glama.ai/mcp/servers/dekantechnologies/webshield-pro)
+- **Built-in Local MCP Server (Claude Code / Cursor / Cline)**: `python -m webshield_pro.webshield_mcp_server` ([`webshield_mcp_server.py`](./webshield_pro/webshield_mcp_server.py))
+- **Official Public Benchmark Leaderboard**: [`BENCHMARK_LEADERBOARD.md`](./BENCHMARK_LEADERBOARD.md)
 
 ## Commercial Self-Serve Licenses (Instant Automated ZIP Redirect + Official Stripe Tax Invoice)
 - **[Single Company Global Hardening Kit (v3.1) — $59 USD](https://buy.stripe.com/eVqaEZ1rAd3F0Ip6iPe3e04)**
