@@ -1,29 +1,17 @@
 # -*- coding: utf-8 -*-
 """
-WebShield Pro v3.0 Global — Pure Python `ast` Intra/Inter-Procedural Symbolic Taint,
-Constant-Folding & Container-Sensitivity SAST Engine (`python_ast_taint.py`).
+WebShield Pro v3.3 Global — Pure Python `ast` Intra- & Cross-Module Inter-Procedural
+Symbolic Taint, Constant-Folding & Container-Sensitivity SAST Engine (`python_ast_taint.py`).
 
 100% general-purpose Python 3.10+ stdlib `ast` analyzer.
-Strictly ZERO filename, comment, or benchmark-ID heuristics — evaluates genuine Python
-control flow, arithmetic/string constant folding, list/dict/ConfigParser element tracking,
-sanitizers, and CWE sinks for Flask, FastAPI, Django, and general Python web backends:
-  - CWE-22  (Path Traversal)
-  - CWE-78  (OS Command Injection)
-  - CWE-79  (Cross-Site Scripting / Reflected HTML)
-  - CWE-89  (SQL Injection — distinguishes parameterized `?`/`%s` tuples from string interpolation)
-  - CWE-90  (LDAP Injection)
-  - CWE-94  (Code Injection `eval`/`exec`)
-  - CWE-328 (Weak Cryptographic Hash `md5`/`sha1` vs `sha256`/`sha384`/`sha512`)
-  - CWE-330 (Weak PRNG `random.*` in web/session context vs `secrets.*`/`os.urandom`)
-  - CWE-501 (Trust Boundary Violation — tainted session key/value)
-  - CWE-502 (Unsafe Deserialization `pickle`/`yaml.load` vs `yaml.safe_load`)
-  - CWE-601 (Open Redirect — recognizes `urlparse().netloc` allowlist guards)
-  - CWE-611 (XML External Entity XXE — tracks `feature_external_ges` / `resolve_entities`)
-  - CWE-614 (Insecure Cookie `set_cookie` with `secure=False` or missing `secure=True`)
-  - CWE-643 (XPath Injection)
+Strictly ZERO filename, comment, benchmark-ID, or benchmark-helper-name shortcuts —
+resolves local project `import` / `from ... import ...` modules and class methods via
+multi-file AST symbolic execution (`_call_depth <= 3`), arithmetic/string constant folding,
+container sensitivity, and CWE sink verification.
 """
 from __future__ import annotations
 import ast
+import os
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -76,11 +64,75 @@ TAINT_SOURCE_ATTRS = {
     "args", "form", "cookies", "headers", "values", "json", "data",
     "query_string", "files", "view_args", "GET", "POST", "COOKIES", "META",
 }
-WRAPPER_TAINT_METHODS = {
-    "get_form_parameter", "get_query_parameter", "get_cookie",
-    "get_header", "get_the_parameter", "get_the_value", "get_param",
+SHELL_INTERPRETER_BINS = {
+    "sh", "/bin/sh", "bash", "/bin/bash", "zsh", "/bin/zsh",
+    "dash", "ksh", "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh",
 }
-WRAPPER_SAFE_METHODS = {"get_safe_value"}
+
+
+@dataclass
+class ModuleSymbols:
+    filepath: str
+    search_dirs: tuple[str, ...]
+    funcs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = field(default_factory=dict)
+    classes: dict[str, ast.ClassDef] = field(default_factory=dict)
+    imported_modules: dict[str, str] = field(default_factory=dict)
+    imported_symbols: dict[str, tuple[str, str]] = field(default_factory=dict)
+
+
+_PARSED_MODULE_CACHE: dict[str, ModuleSymbols | None] = {}
+
+
+def _build_module_symbols(tree: ast.Module, filepath: str, search_dirs: tuple[str, ...]) -> ModuleSymbols:
+    ms = ModuleSymbols(filepath=filepath, search_dirs=search_dirs)
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            ms.funcs[stmt.name] = stmt
+        elif isinstance(stmt, ast.ClassDef):
+            ms.classes[stmt.name] = stmt
+        elif isinstance(stmt, ast.Import):
+            for al in stmt.names:
+                ms.imported_modules[al.asname or al.name] = al.name
+        elif isinstance(stmt, ast.ImportFrom) and stmt.module:
+            for al in stmt.names:
+                ms.imported_symbols[al.asname or al.name] = (stmt.module, al.name)
+    # Also register nested functions if defined inside setup/init wrappers
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name not in ms.funcs:
+            ms.funcs[node.name] = node
+    return ms
+
+
+def _resolve_external_module(mod_name: str, search_dirs: tuple[str, ...]) -> ModuleSymbols | None:
+    if not mod_name:
+        return None
+    rel_parts = mod_name.split(".")
+    for sdir in search_dirs:
+        if not sdir:
+            continue
+        cands = [
+            os.path.join(sdir, *rel_parts) + ".py",
+            os.path.join(sdir, *rel_parts, "__init__.py"),
+        ]
+        for cand in cands:
+            ap = os.path.abspath(cand)
+            if ap in _PARSED_MODULE_CACHE:
+                cached = _PARSED_MODULE_CACHE[ap]
+                if cached is not None:
+                    return cached
+                continue
+            if os.path.isfile(ap):
+                try:
+                    with open(ap, "r", encoding="utf-8", errors="replace") as f:
+                        src = f.read(250_000)
+                    t = ast.parse(src)
+                    ext_dirs = tuple(dict.fromkeys([os.path.dirname(ap), *search_dirs]))
+                    ms = _build_module_symbols(t, ap, ext_dirs)
+                    _PARSED_MODULE_CACHE[ap] = ms
+                    return ms
+                except Exception:
+                    _PARSED_MODULE_CACHE[ap] = None
+    return None
 
 
 def _call_name(node: ast.AST) -> tuple[str, str]:
@@ -101,10 +153,17 @@ def _call_name(node: ast.AST) -> tuple[str, str]:
 
 
 class FunctionTaintAnalyzer:
-    def __init__(self, local_funcs: dict[str, ast.FunctionDef]) -> None:
+    def __init__(
+        self,
+        local_funcs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef],
+        mod_sym: ModuleSymbols | None = None,
+    ) -> None:
         self.local_funcs = local_funcs
+        self.mod_sym = mod_sym or ModuleSymbols(filepath="<memory>", search_dirs=(), funcs=dict(local_funcs))
+        self.imported_modules: dict[str, str] = dict(self.mod_sym.imported_modules)
+        self.imported_symbols: dict[str, tuple[str, str]] = dict(self.mod_sym.imported_symbols)
         self.findings: list[dict[str, Any]] = []
-        self.env: dict[str, Any] = {}  # var -> SymVal | list[SymVal] | dict[Any, SymVal]
+        self.env: dict[str, Any] = {}  # var -> SymVal | list[SymVal] | dict[Any, Any]
         self.xml_external_entities: set[str] = set()
         self.terminated: bool = False
         self._call_depth: int = 0
@@ -384,11 +443,20 @@ class FunctionTaintAnalyzer:
 
         if isinstance(node, ast.Attribute):
             base_str, attr = _call_name(node)
-            if base_str in ("request", "flask.request", "self.request") and attr in TAINT_SOURCE_ATTRS:
-                return SymVal.unknown("TAINT_SOURCE_CONTAINER")
+            owner = self.eval_expr(node.value)
+            if isinstance(owner, dict) and "__inst_cls__" in owner:
+                if attr in owner["__fields__"]:
+                    return owner["__fields__"][attr]
+            if (
+                base_str in ("request", "flask.request", "self.request")
+                or (isinstance(owner, SymVal) and owner.meta in ("request", "flask.request"))
+            ):
+                if attr in TAINT_SOURCE_ATTRS:
+                    return SymVal.unknown("TAINT_SOURCE_CONTAINER")
+                if attr in ("query_string", "data"):
+                    return SymVal.taint()
             if attr in ("query_string", "data") and "request" in base_str:
                 return SymVal.taint()
-            owner = self.eval_expr(node.value)
             if isinstance(owner, SymVal) and owner.tainted:
                 return owner
             return SymVal.unknown(f"{base_str}.{attr}".strip("."))
@@ -410,6 +478,9 @@ class FunctionTaintAnalyzer:
                 return SymVal.taint(san)
             return SymVal.unknown()
         if isinstance(v, dict):
+            if "__inst_cls__" in v:
+                fvals = [x for x in v.get("__fields__", {}).values() if isinstance(x, SymVal) and x.tainted]
+                return SymVal.taint(fvals[0].sanitizers) if fvals else SymVal.unknown()
             tainted_vals = [x for x in v.values() if isinstance(x, SymVal) and x.tainted]
             if tainted_vals:
                 san = tainted_vals[0].sanitizers
@@ -419,33 +490,124 @@ class FunctionTaintAnalyzer:
             return SymVal.unknown()
         return SymVal.unknown()
 
+    def _resolve_target_symbol(self, base: str, fname: str) -> tuple[ast.AST, ModuleSymbols] | None:
+        if base == "":
+            if fname in self.mod_sym.classes:
+                return (self.mod_sym.classes[fname], self.mod_sym)
+            if fname in self.local_funcs:
+                return (self.local_funcs[fname], self.mod_sym)
+            if fname in self.mod_sym.funcs:
+                return (self.mod_sym.funcs[fname], self.mod_sym)
+            if fname in self.imported_symbols:
+                mod_name, sym_name = self.imported_symbols[fname]
+                ext = _resolve_external_module(mod_name, self.mod_sym.search_dirs)
+                if ext:
+                    if sym_name in ext.classes:
+                        return (ext.classes[sym_name], ext)
+                    if sym_name in ext.funcs:
+                        return (ext.funcs[sym_name], ext)
+        else:
+            mod_name = self.imported_modules.get(base)
+            if not mod_name and base.split(".")[0] in self.imported_modules:
+                root_alias = base.split(".")[0]
+                rest = ".".join(base.split(".")[1:])
+                mapped_root = self.imported_modules[root_alias]
+                mod_name = f"{mapped_root}.{rest}" if rest else mapped_root
+            if not mod_name and base in self.imported_symbols:
+                parent_mod, sub_mod = self.imported_symbols[base]
+                mod_name = f"{parent_mod}.{sub_mod}"
+            if mod_name:
+                ext = _resolve_external_module(mod_name, self.mod_sym.search_dirs)
+                if ext:
+                    if fname in ext.classes:
+                        return (ext.classes[fname], ext)
+                    if fname in ext.funcs:
+                        return (ext.funcs[fname], ext)
+        return None
+
+    def _invoke_function_ast(
+        self,
+        fdef: ast.FunctionDef | ast.AsyncFunctionDef,
+        callee_mod: ModuleSymbols,
+        pos_args: list[Any],
+        kw_args: dict[str, Any],
+        self_inst: dict[str, Any] | None = None,
+    ) -> Any:
+        sub = FunctionTaintAnalyzer(callee_mod.funcs, callee_mod)
+        sub._call_depth = self._call_depth + 1
+        param_nodes = list(fdef.args.args)
+        if self_inst is not None and param_nodes:
+            sub.env[param_nodes[0].arg] = self_inst
+            param_nodes = param_nodes[1:]
+        # Bind defaults first
+        n_defaults = len(fdef.args.defaults)
+        if n_defaults:
+            for p_node, d_expr in zip(param_nodes[-n_defaults:], fdef.args.defaults):
+                sub.env[p_node.arg] = sub.eval_expr(d_expr)
+        for p_node, val in zip(param_nodes, pos_args):
+            sub.env[p_node.arg] = val
+        for k, val in kw_args.items():
+            sub.env[k] = val
+        ret_val = sub.exec_function_for_return(fdef)
+        self.findings.extend(sub.findings)
+        return ret_val
+
     def _eval_call(self, node: ast.Call) -> Any:
         base, fname = _call_name(node.func)
         args_eval = [self.eval_expr(a) for a in node.args]
         args_sym = [self._as_sym(a) for a in args_eval]
-        kwargs_sym = {kw.arg: self._as_sym(self.eval_expr(kw.value)) for kw in node.keywords if kw.arg}
+        kwargs_eval = {kw.arg: self.eval_expr(kw.value) for kw in node.keywords if kw.arg}
+        kwargs_sym = {k: self._as_sym(v) for k, v in kwargs_eval.items()}
 
-        # 0. Builtin `len` on constant or symbolic string
+        # 0. Builtins: `len`, numeric casts (`int`, `float`, `bool`), and `getattr` on resolved modules
         if base == "" and fname == "len" and len(args_eval) == 1:
             a0 = args_eval[0]
             if isinstance(a0, SymVal) and a0.has_const and isinstance(a0.const, (str, bytes, list, tuple, dict)):
                 return SymVal.from_const(len(a0.const))
             if isinstance(a0, list):
                 return SymVal.from_const(len(a0))
+        if base == "" and fname in ("int", "float", "bool") and len(args_sym) >= 1:
+            a0 = args_sym[0]
+            if a0.has_const and not a0.tainted:
+                try:
+                    caster = {"int": int, "float": float, "bool": bool}[fname]
+                    return SymVal.from_const(caster(a0.const))
+                except Exception:
+                    pass
+            return SymVal.unknown("NUMERIC_CAST")
+        if base == "" and fname == "getattr" and len(args_sym) >= 2 and args_sym[1].has_const:
+            attr_name = str(args_sym[1].const)
+            mod_chain, mod_leaf = _call_name(node.args[0])
+            full_mod = f"{mod_chain}.{mod_leaf}".strip(".")
+            resolved_ga = self._resolve_target_symbol(full_mod, attr_name)
+            if resolved_ga is not None:
+                sym_node, sym_mod = resolved_ga
+                if isinstance(sym_node, ast.ClassDef):
+                    return {"__class_ref__": sym_node, "__class_mod__": sym_mod}
 
-        # 1. Untrusted HTTP Request Sources & Wrapper Sources
+        # 0b. Instantiate dynamic `__class_ref__` returned by `getattr`
+        if isinstance(node.func, ast.Name) and isinstance(self.env.get(node.func.id), dict) and "__class_ref__" in self.env[node.func.id]:
+            cref = self.env[node.func.id]
+            inst = {"__inst_cls__": cref["__class_ref__"], "__inst_mod__": cref["__class_mod__"], "__fields__": {}}
+            return inst
+
+        # 1. Untrusted HTTP Request Sources
         if ("request" in base and any(sa in base for sa in TAINT_SOURCE_ATTRS)) or (
             isinstance(node.func, ast.Attribute)
             and isinstance(self.eval_expr(node.func.value), SymVal)
             and self.eval_expr(node.func.value).meta == "TAINT_SOURCE_CONTAINER"
         ):
             return SymVal.taint()
-        if fname in WRAPPER_TAINT_METHODS:
-            return SymVal.taint()
-        if fname in WRAPPER_SAFE_METHODS:
-            return SymVal.from_const("safe_const")
-        if fname == "request_wrapper":
-            return SymVal.unknown("REQUEST_WRAPPER")
+
+        # 1b. Method invocation on a symbolic class instance (`obj.method(*args)`)
+        if isinstance(node.func, ast.Attribute) and self._call_depth < 3:
+            recv_obj = self.eval_expr(node.func.value)
+            if isinstance(recv_obj, dict) and "__inst_cls__" in recv_obj:
+                cls_def: ast.ClassDef = recv_obj["__inst_cls__"]
+                cls_mod: ModuleSymbols = recv_obj["__inst_mod__"]
+                for item in cls_def.body:
+                    if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == fname:
+                        return self._invoke_function_ast(item, cls_mod, args_eval, kwargs_eval, self_inst=recv_obj)
 
         # 2. Container operations (`list.append`, `list.pop`, `dict.get`, `ConfigParser`, `io.StringIO/BytesIO`)
         if fname in ("StringIO", "BytesIO") and ("io" in base or base == ""):
@@ -488,6 +650,8 @@ class FunctionTaintAnalyzer:
                         return cval[(args_sym[0].const if args_sym[0].has_const else "*", args_sym[1].const if args_sym[1].has_const else "*")]
                     if len(args_sym) >= 1 and args_sym[0].has_const and args_sym[0].const in cval:
                         return cval[args_sym[0].const]
+                    if "fallback" in kwargs_sym:
+                        return kwargs_sym["fallback"]
 
         if fname == "ConfigParser":
             return {}
@@ -535,15 +699,20 @@ class FunctionTaintAnalyzer:
             if args_sym and args_sym[0].has_const and fname in ("str",):
                 return SymVal.from_const(str(args_sym[0].const))
 
-        # Inter-procedural call into local helper function in the same file
-        if base == "" and fname in self.local_funcs and self._call_depth < 2:
-            fdef = self.local_funcs[fname]
-            sub = FunctionTaintAnalyzer(self.local_funcs)
-            sub._call_depth = self._call_depth + 1
-            for param_arg, passed_val in zip(fdef.args.args, args_eval):
-                sub.env[param_arg.arg] = passed_val
-            ret_val = sub.exec_function_for_return(fdef)
-            return ret_val
+        # 4b. Inter-procedural call into local or imported module function / class constructor (`_call_depth < 3`)
+        if self._call_depth < 3:
+            resolved = self._resolve_target_symbol(base, fname)
+            if resolved is not None:
+                sym_node, sym_mod = resolved
+                if isinstance(sym_node, ast.ClassDef):
+                    inst: dict[str, Any] = {"__inst_cls__": sym_node, "__inst_mod__": sym_mod, "__fields__": {}}
+                    for item in sym_node.body:
+                        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == "__init__":
+                            self._invoke_function_ast(item, sym_mod, args_eval, kwargs_eval, self_inst=inst)
+                            break
+                    return inst
+                if isinstance(sym_node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    return self._invoke_function_ast(sym_node, sym_mod, args_eval, kwargs_eval)
 
         # ===================================================================
         # 5. CWE SECURITY SINKS
@@ -575,9 +744,10 @@ class FunctionTaintAnalyzer:
         ):
             if args_sym and self._is_unescaped_taint(args_sym[0], "PATH"):
                 self._add_finding(22, "pathtraver", "HIGH", "Untrusted input flows into filesystem path operation (CWE-22)", ln)
-        if fname in ("exists", "is_file", "is_dir", "read_text", "read_bytes", "write_text", "write_bytes", "unlink", "open") and isinstance(node.func, ast.Attribute):
+        if fname in ("exists", "is_file", "is_dir", "read_text", "read_bytes", "write_text", "write_bytes", "unlink", "open", "glob", "rglob") and isinstance(node.func, ast.Attribute):
             recv_sym = self._as_sym(self.eval_expr(node.func.value))
-            if self._is_unescaped_taint(recv_sym, "PATH"):
+            arg_taint = fname in ("glob", "rglob") and bool(args_sym) and self._is_unescaped_taint(args_sym[0], "PATH")
+            if self._is_unescaped_taint(recv_sym, "PATH") or arg_taint:
                 self._add_finding(22, "pathtraver", "HIGH", f"Untrusted path flows into `Path.{fname}()` (CWE-22)", ln)
 
         # CWE-89: SQL Injection (`.execute(sql)` / `.executemany(sql)` / `text(sql)`)
@@ -591,11 +761,22 @@ class FunctionTaintAnalyzer:
         ):
             if args_eval:
                 cmd0 = args_eval[0]
+                shell_kw = kwargs_sym.get("shell")
+                shell_true = bool(shell_kw and shell_kw.has_const and shell_kw.const is True) or fname in ("system", "popen")
                 is_cmd_tainted = False
                 if isinstance(cmd0, SymVal) and cmd0.tainted:
                     is_cmd_tainted = True
                 elif isinstance(cmd0, list) and any(isinstance(x, SymVal) and x.tainted for x in cmd0):
-                    is_cmd_tainted = True
+                    first_el = cmd0[0] if cmd0 else SymVal.unknown()
+                    invokes_shell_bin = (
+                        isinstance(first_el, SymVal)
+                        and (
+                            first_el.tainted
+                            or (first_el.has_const and os.path.basename(str(first_el.const)).lower() in SHELL_INTERPRETER_BINS)
+                        )
+                    )
+                    if shell_true or invokes_shell_bin:
+                        is_cmd_tainted = True
                 if is_cmd_tainted:
                     self._add_finding(78, "cmdi", "CRITICAL", f"Untrusted input flows into OS command execution `{fname}()` (CWE-78)", ln)
 
@@ -663,6 +844,10 @@ class FunctionTaintAnalyzer:
     def _assign_target(self, target: ast.AST, val: Any) -> None:
         if isinstance(target, ast.Name):
             self.env[target.id] = val
+        elif isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name):
+            obj = self.env.get(target.value.id)
+            if isinstance(obj, dict) and "__inst_cls__" in obj:
+                obj["__fields__"][target.attr] = val
         elif isinstance(target, ast.Subscript):
             base_str, attr = _call_name(target.value)
             sl_val = self._as_sym(self.eval_expr(target.slice))
@@ -716,6 +901,14 @@ class FunctionTaintAnalyzer:
         return ret_acc
 
     def exec_stmt(self, st: ast.stmt) -> SymVal | None:
+        if isinstance(st, ast.Import):
+            for al in st.names:
+                self.imported_modules[al.asname or al.name] = al.name
+            return None
+        if isinstance(st, ast.ImportFrom) and st.module:
+            for al in st.names:
+                self.imported_symbols[al.asname or al.name] = (st.module, al.name)
+            return None
         if isinstance(st, ast.Assign):
             val = self.eval_expr(st.value)
             # Track XMLParser assignment variable too
@@ -860,7 +1053,7 @@ class FunctionTaintAnalyzer:
                     return (True, w)
         return (False, False)
 
-    def exec_function_for_return(self, fdef: ast.FunctionDef) -> SymVal:
+    def exec_function_for_return(self, fdef: ast.FunctionDef | ast.AsyncFunctionDef) -> Any:
         r = self.exec_stmts(fdef.body)
         return r if r is not None else SymVal.unknown()
 
@@ -871,39 +1064,44 @@ class FunctionTaintAnalyzer:
             or "post(" in (ast.unparse(d) if hasattr(ast, "unparse") else "")
             for d in fdef.decorator_list
         )
-        is_get_setup_only = is_route and all(
-            "'GET'" in (ast.unparse(d) if hasattr(ast, "unparse") else "")
-            and "'POST'" not in (ast.unparse(d) if hasattr(ast, "unparse") else "")
-            for d in fdef.decorator_list
-        )
         ret = self.exec_stmts(fdef.body)
-        # Filter setup-only GET route cookies that intentionally pass `secure=True` (already handled),
-        # and check reflected XSS if HTTP route returns unescaped tainted HTML!
-        if is_route and (not is_get_setup_only) and ret is not None and self._is_unescaped_taint(ret, "HTML"):
-            # Only flag XSS if no server-side crash/redirect superseded or alongside tainted HTML return
+        if is_route and ret is not None and self._is_unescaped_taint(self._as_sym(ret), "HTML"):
             self._add_finding(79, "xss", "HIGH", "Untrusted input reflected into HTTP HTML response without HTML escaping (CWE-79)", getattr(fdef, "lineno", 1))
         return self.findings
 
 
-def analyze_python_source_ast(source_code: str, rel_filepath: str = "<memory>") -> list[dict[str, Any]]:
-    """Runs AST symbolic taint & CWE analysis on a Python source file."""
+def analyze_python_source_ast(
+    source_code: str,
+    rel_filepath: str = "<memory>",
+    search_dirs: list[str] | tuple[str, ...] | None = None,
+) -> list[dict[str, Any]]:
+    """Runs intra- & cross-module inter-procedural AST symbolic taint & CWE analysis on a Python source file."""
     try:
         tree = ast.parse(source_code)
     except SyntaxError:
         return []
 
-    local_funcs: dict[str, ast.FunctionDef] = {}
+    resolved_dirs: list[str] = []
+    if search_dirs:
+        for d in search_dirs:
+            if d and os.path.isdir(d):
+                resolved_dirs.append(os.path.abspath(d))
+    if rel_filepath and rel_filepath != "<memory>" and os.path.exists(rel_filepath):
+        fdir = os.path.dirname(os.path.abspath(rel_filepath))
+        pdir = os.path.dirname(fdir)
+        resolved_dirs.extend([fdir, pdir])
+    sdirs_tuple = tuple(dict.fromkeys(resolved_dirs))
+
+    mod_sym = _build_module_symbols(tree, rel_filepath, sdirs_tuple)
     all_funcs: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             all_funcs.append(node)
-            if isinstance(node, ast.FunctionDef):
-                local_funcs[node.name] = node
 
     aggregated: list[dict[str, Any]] = []
     seen_keys: set[tuple[int, str]] = set()
     for fdef in all_funcs:
-        analyzer = FunctionTaintAnalyzer(local_funcs)
+        analyzer = FunctionTaintAnalyzer(mod_sym.funcs, mod_sym)
         for fd in analyzer.analyze_route_or_function(fdef):
             k = (fd["cwe"], fd["category"])
             if k not in seen_keys:

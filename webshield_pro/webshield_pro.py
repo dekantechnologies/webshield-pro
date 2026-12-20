@@ -122,7 +122,7 @@ def audit_local_web_project(project_dir: str) -> dict[str, Any]:
                 continue
 
             if low_fn.endswith(".py") and not low_fn.startswith("test_"):
-                for ast_fd in analyze_python_source_ast(content, rel_fp):
+                for ast_fd in analyze_python_source_ast(content, rel_fp, search_dirs=[project_dir, root]):
                     findings.append(ast_fd)
 
             if low_fn.endswith((".js", ".ts", ".tsx", ".jsx", ".mjs")) and not low_fn.startswith("test_"):
