@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-WebShield Pro v3.0 (Global Edition) — White-Knight Anti-AI-Hacker & Privacy Compliance Suite
+WebShield Pro v3.1 (Global Edition) — White-Knight Anti-AI-Hacker & Privacy Compliance Suite
 ============================================================================================
 100% Pure Python 3.10+ stdlib. Zero unauthorized intrusive fuzzing (compliant with US CFAA,
 UK CMA, EU NIS2/GDPR, SG CMA/PDPA, and HK Cap. 106 s.27A / Cap. 200 s.161 / PDPO 2026).
@@ -34,6 +34,7 @@ from typing import Any
 import sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from python_ast_taint import analyze_python_source_ast
+from js_ts_route_taint import analyze_js_ts_source_taint
 
 CLIENT_BUNDLE_SECRET_RE = re.compile(
     r"(?:NEXT_PUBLIC_|VITE_|REACT_APP_|NUXT_PUBLIC_)[A-Z0-9_]*(?:SECRET|PRIVATE|SERVICE_ROLE|API_KEY|KEY|PASSWORD|TOKEN)[A-Z0-9_]*\s*[:=]\s*['\"]?[A-Za-z0-9_\-\.]{10,}",
@@ -123,6 +124,10 @@ def audit_local_web_project(project_dir: str) -> dict[str, Any]:
             if low_fn.endswith(".py") and not low_fn.startswith("test_"):
                 for ast_fd in analyze_python_source_ast(content, rel_fp):
                     findings.append(ast_fd)
+
+            if low_fn.endswith((".js", ".ts", ".tsx", ".jsx", ".mjs")) and not low_fn.startswith("test_"):
+                for js_fd in analyze_js_ts_source_taint(content, rel_fp):
+                    findings.append(js_fd)
 
             if CLIENT_BUNDLE_SECRET_RE.search(content):
                 findings.append({
@@ -562,7 +567,7 @@ location ~* \.(?:sql|bak|env|map|sqlite|pem)$ { deny all; return 404; }
   pre{{background:#0F172A;color:#F8FAFC;padding:12px;border-radius:5px;overflow-x:auto;font-size:12px}}
 </style></head><body>
 <div class="hdr">
-  <div style="font-family:Consolas,monospace;font-size:12px;color:#1E40AF;font-weight:700">WEBSHIELD PRO v1.0 · GLOBAL WHITE-KNIGHT DEFENSIVE ASSESSMENT (EN / 繁體中文)</div>
+  <div style="font-family:Consolas,monospace;font-size:12px;color:#1E40AF;font-weight:700">WEBSHIELD PRO v3.1 · GLOBAL WHITE-KNIGHT DEFENSIVE ASSESSMENT (EN / 繁體中文)</div>
   <h1 style="margin:6px 0">Anti-AI-Intrusion &amp; Global Data-Privacy Readiness Report — {html.escape(company_name)}</h1>
   <div>Target: <code>{html.escape(str(report['target']))}</code> · Defense Score: <strong>{report['defense_score_100']}/100 (Grade {report['letter_grade']})</strong> · Latency: {report['audit_latency_ms']} ms</div>
 </div>
@@ -588,7 +593,7 @@ location ~* \.(?:sql|bak|env|map|sqlite|pem)$ { deny all; return 404; }
 
 
 def cli_main() -> None:
-    ap = argparse.ArgumentParser(description="WebShield Pro v3.0 — Global Authorized Website Security & Privacy Auditor")
+    ap = argparse.ArgumentParser(description="WebShield Pro v3.1 — Global Authorized Website Security & Privacy Auditor")
     ap.add_argument("--local-project", help="Path to local web application source folder (100% offline)")
     ap.add_argument("--passive-url", help="Authorized HTTPS URL that you own or have permission to inspect passively")
     ap.add_argument("--i-own-or-have-permission", action="store_true", help="Mandatory legal ownership attestation")

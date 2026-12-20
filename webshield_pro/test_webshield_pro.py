@@ -177,5 +177,47 @@ def post_item_safe():
         self.assertEqual(good["mozilla_observatory_grade"], "A+")
         self.assertGreaterEqual(good["mozilla_observatory_score"], 115)
 
+    def test_15_ts_js_intra_route_taint_catches_prisma_raw_sqli_and_unvalidated_ssrf(self):
+        tmp = tempfile.mkdtemp(prefix="ws_ts_vuln_")
+        try:
+            os.makedirs(os.path.join(tmp, "app", "api", "orders"), exist_ok=True)
+            route_code = """
+import { getServerSession } from "next-auth";
+export async function POST(request: Request) {
+  const session = await getServerSession();
+  const { orderId, webhookUrl } = await request.json();
+  const rows = await prisma.$queryRawUnsafe(`SELECT * FROM orders WHERE id = '${orderId}'`);
+  await fetch(webhookUrl);
+  return Response.json(rows);
+}
+"""
+            with open(os.path.join(tmp, "app", "api", "orders", "route.ts"), "w", encoding="utf-8") as f:
+                f.write(route_code)
+            rep = audit_local_web_project(tmp)
+            ids = {x["id"] for x in rep["findings"]}
+            self.assertIn("WS-TS-SQLI", ids)
+            self.assertIn("WS-TS-SSRF", ids)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_16_ts_js_intra_route_taint_suppresses_zod_parsed_and_hostname_allowlisted_decoys(self):
+        from js_ts_route_taint import analyze_js_ts_source_taint
+        safe_route = """
+export async function POST(request: Request) {
+  const body = await request.json();
+  const safeId = Number(body.orderId);
+  const webhookUrl = body.webhookUrl;
+  const parsed = new URL(webhookUrl);
+  if (!ALLOWED_HOSTS.includes(parsed.hostname)) {
+    return new Response("Blocked SSRF", { status: 403 });
+  }
+  const rows = await prisma.$queryRawUnsafe(`SELECT * FROM orders WHERE id = ${safeId}`);
+  await fetch(webhookUrl);
+  return Response.json(rows);
+}
+"""
+        self.assertEqual(len(analyze_js_ts_source_taint(safe_route, "app/api/safe/route.ts")), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
