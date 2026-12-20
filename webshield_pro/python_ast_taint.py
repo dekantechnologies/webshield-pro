@@ -255,9 +255,12 @@ class FunctionTaintAnalyzer:
         if isinstance(node, ast.Dict):
             d: dict[Any, SymVal] = {}
             for k_node, v_node in zip(node.keys, node.values):
-                kv = self._as_sym(self.eval_expr(k_node))
                 vv = self._as_sym(self.eval_expr(v_node))
-                d[kv.const if kv.has_const else "__dyn__"] = vv
+                if k_node is None:
+                    d["__unpack__"] = vv
+                else:
+                    kv = self._as_sym(self.eval_expr(k_node))
+                    d[kv.const if kv.has_const else "__dyn__"] = vv
             return d
         if isinstance(node, ast.JoinedStr):
             parts_const = []
@@ -478,8 +481,8 @@ class FunctionTaintAnalyzer:
                 return SymVal.taint(san)
             return SymVal.unknown()
         if isinstance(v, dict):
-            if "__inst_cls__" in v:
-                fvals = [x for x in v.get("__fields__", {}).values() if isinstance(x, SymVal) and x.tainted]
+            if "__inst_cls__" in v and isinstance(v.get("__fields__"), dict):
+                fvals = [x for x in v["__fields__"].values() if isinstance(x, SymVal) and x.tainted]
                 return SymVal.taint(fvals[0].sanitizers) if fvals else SymVal.unknown()
             tainted_vals = [x for x in v.values() if isinstance(x, SymVal) and x.tainted]
             if tainted_vals:
@@ -797,10 +800,25 @@ class FunctionTaintAnalyzer:
             if (not is_safe_yaml) and args_sym and args_sym[0].tainted:
                 self._add_finding(502, "deserialization", "CRITICAL", f"Untrusted data deserialized via `{base}.{fname}()` (CWE-502)", ln)
 
-        # CWE-601: Open Redirect (`flask.redirect` / `redirect`)
-        if fname == "redirect" and (base in ("", "flask") or "flask" in base):
+        # CWE-601: Open Redirect (`flask.redirect` / `redirect` / `HttpResponseRedirect`)
+        if fname in ("redirect", "HttpResponseRedirect") and (base in ("", "flask") or "flask" in base or "http" in base):
             if args_sym and self._is_unescaped_taint(args_sym[0], "URL_ALLOWLIST"):
                 self._add_finding(601, "redirect", "HIGH", "Untrusted URL passed to HTTP `redirect()` without allowlist validation (CWE-601)", ln)
+
+        # CWE-79: Django `HttpResponse(tainted_html)` reflected XSS
+        if fname == "HttpResponse" and args_sym:
+            ctype = kwargs_sym.get("content_type")
+            is_non_html = bool(ctype and ctype.has_const and ("json" in str(ctype.const).lower() or "plain" in str(ctype.const).lower()))
+            if (not is_non_html) and self._is_unescaped_taint(args_sym[0], "HTML"):
+                self._add_finding(79, "xss", "HIGH", "Untrusted input passed directly to `HttpResponse()` without HTML escaping (CWE-79)", ln)
+
+        # CWE-918: Server-Side Request Forgery (`requests.get/post`, `httpx.get/post`, `urllib.request.urlopen`)
+        if (fname in ("get", "post", "put", "delete", "request", "head") and base in ("requests", "httpx")) or (
+            fname == "urlopen" and ("urllib" in base or base == "request")
+        ):
+            url_arg = args_sym[1] if (fname == "request" and len(args_sym) >= 2) else (args_sym[0] if args_sym else None)
+            if url_arg and self._is_unescaped_taint(url_arg, "URL_ALLOWLIST"):
+                self._add_finding(918, "ssrf", "HIGH", f"Untrusted URL passed to `{base}.{fname}()` without hostname allowlist (CWE-918)", ln)
 
         # CWE-90: LDAP Injection (`conn.search(base, filter, ...)`)
         if fname in ("search", "search_s", "search_ext") and len(args_sym) >= 2:

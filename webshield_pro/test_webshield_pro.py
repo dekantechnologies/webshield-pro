@@ -218,6 +218,28 @@ export async function POST(request: Request) {
 """
         self.assertEqual(len(analyze_js_ts_source_taint(safe_route, "app/api/safe/route.ts")), 0)
 
+    def test_17_v40_cross_file_python_interprocedural_and_express_eval_nosql(self):
+        from js_ts_route_taint import analyze_js_ts_source_taint
+        from python_ast_taint import analyze_python_source_ast
+        tmp = tempfile.mkdtemp(prefix="ws_v40_")
+        try:
+            with open(os.path.join(tmp, "dao_helper.py"), "w", encoding="utf-8") as hf:
+                hf.write("import sqlite3\ndef get_acct(uid):\n    return sqlite3.connect('a.db').cursor().execute(f'SELECT * FROM a WHERE id={uid}')\n")
+            route_py = "from flask import Flask, request\nimport dao_helper\napp = Flask(__name__)\n@app.route('/a')\ndef r():\n    return str(dao_helper.get_acct(request.args.get('id')))\n"
+            rp = os.path.join(tmp, "route_app.py")
+            with open(rp, "w", encoding="utf-8") as wf:
+                wf.write(route_py)
+            py_hits = analyze_python_source_ast(route_py, rp)
+            self.assertTrue(any(f["cwe"] == 89 for f in py_hits))
+
+            express_vuln = "app.post('/contrib', (req, res) => { const p = eval(req.body.preTax); db.col.find({ $where: `this.id == '${req.query.id}'` }); res.redirect(req.query.next); });"
+            js_ids = {f["id"] for f in analyze_js_ts_source_taint(express_vuln, "contributions.js")}
+            self.assertIn("WS-TS-CODE", js_ids)
+            self.assertIn("WS-TS-NOSQL", js_ids)
+            self.assertIn("WS-TS-REDIR", js_ids)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()
