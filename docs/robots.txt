@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /releases/
+Sitemap: https://dekantechnologies.github.io/webshield-pro/sitemap.xml

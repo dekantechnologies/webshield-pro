@@ -1,0 +1,16 @@
+# WebShield Pro v3.2 Global Edition (by Dekan Technologies)
+
+> 4-Tuple Symbolic Abstract Lattice SAST (`D = <t, c, S, M>`) for Python (Flask/FastAPI/Django) and TypeScript/Next.js App Router + Authorized White-Knight Anti-AI-Hacker WAF & 5-Regime Privacy Compliance Generator (EU GDPR, NIS2, US SEC/CCPA, SG PDPA, HK PDPO 2026).
+
+## Verified Public Benchmark Rank (#1)
+- Official OWASP BenchmarkPython v0.1 (n = 1,230): #1 Rank, Youden's J = +0.9101, F1 = 94.98%, TPR = 92.04%, FPR = 1.03%, 5.83s (outperforming Bearer v1.51.1 J=+0.0448 / 73.39% FPR and PyCQA Bandit v1.9.4 J=-0.0291 / 32.78% FPR).
+- Mozilla HTTP Observatory Rubric: Upgrades unhardened web apps from 10/100 (Grade F) to 130/100 (Grade A+).
+
+## Quickstart & Links
+- CLI (`uvx`): `uvx --from git+https://github.com/dekantechnologies/webshield-pro webshield --local-project . --out-dir ./hardening-pack`
+- GitHub Repository: https://github.com/dekantechnologies/webshield-pro
+- Benchmark Leaderboard: https://github.com/dekantechnologies/webshield-pro/blob/main/BENCHMARK_LEADERBOARD.md
+- Glama MCP Listing: https://glama.ai/mcp/servers/dekantechnologies/webshield-pro
+- Single Company Hardening Kit ($59 USD): https://buy.stripe.com/eVqaEZ1rAd3F0Ip6iPe3e04
+- Global Web Agency & MSP White-Label Unlimited Pack ($249 USD): https://buy.stripe.com/3cI00l6LU2p1bn3ePle3e05
+- Sister Products: [AgentGuard Pro v4.2](https://dekantechnologies.github.io/agentguard-pro/) | [ComplyGuard Pro v1.0](https://dekantechnologies.github.io/complyguard-pro/)

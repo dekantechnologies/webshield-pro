@@ -3,14 +3,25 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>WebShield Pro — Global Anti-AI-Hacker WAF &amp; Privacy Compliance Hardening Suite (GDPR / CCPA / PDPO / PDPA)</title>
-  <meta name="description" content="Defend your web applications against autonomous AI hacking agents (PentAGI/Nuclei) and meet EU GDPR 72h, US SEC/CCPA, SG PDPA &amp; HK PDPO 48h privacy mandates." />
+  <title>WebShield Pro v3.2 Global — #1 OWASP BenchmarkPython Symbolic SAST, Anti-AI-Hacker WAF & Privacy Suite</title>
+  <meta name="description" content="4-tuple symbolic taint SAST for Python & TypeScript/Next.js + White-Knight Anti-AI-Hacker WAF generator (GDPR, CCPA, NIS2, SG PDPA, HK PDPO 48h). Ranks #1 on OWASP BenchmarkPython (n=1,230, J=+0.910, F1=95.0%, 1.03% FPR)." />
+  <link rel="canonical" href="https://dekantechnologies.github.io/webshield-pro/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://dekantechnologies.github.io/webshield-pro/" />
+  <meta property="og:title" content="WebShield Pro v3.2 Global — #1 OWASP BenchmarkPython Symbolic SAST, Anti-AI-Hacker WAF & Privacy Suite" />
+  <meta property="og:description" content="4-tuple symbolic taint SAST for Python & TypeScript/Next.js + White-Knight Anti-AI-Hacker WAF generator (GDPR, CCPA, NIS2, SG PDPA, HK PDPO 48h). Ranks #1 on OWASP BenchmarkPython (n=1,230, J=+0.910, F1=95.0%, 1.03% FPR)." />
+  <meta property="og:image" content="https://dekantechnologies.github.io/webshield-pro/assets/benchmark_ablation_nature.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="WebShield Pro v3.2 Global — #1 OWASP BenchmarkPython Symbolic SAST, Anti-AI-Hacker WAF & Privacy Suite" />
+  <meta name="twitter:description" content="4-tuple symbolic taint SAST for Python & TypeScript/Next.js + White-Knight Anti-AI-Hacker WAF generator (GDPR, CCPA, NIS2, SG PDPA, HK PDPO 48h). Ranks #1 on OWASP BenchmarkPython (n=1,230, J=+0.910, F1=95.0%, 1.03% FPR)." />
+  <meta name="twitter:image" content="https://dekantechnologies.github.io/webshield-pro/assets/benchmark_ablation_nature.png" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "WebShield Pro v3.2 Global", "applicationCategory": "SecurityApplication", "operatingSystem": "Windows, macOS, Linux", "url": "https://dekantechnologies.github.io/webshield-pro/", "image": "https://dekantechnologies.github.io/webshield-pro/assets/benchmark_ablation_nature.png", "description": "4-tuple symbolic taint SAST for Python & TypeScript/Next.js + White-Knight Anti-AI-Hacker WAF generator (GDPR, CCPA, NIS2, SG PDPA, HK PDPO 48h). Ranks #1 on OWASP BenchmarkPython (n=1,230, J=+0.910, F1=95.0%, 1.03% FPR).", "author": {"@type": "Organization", "name": "Dekan Technologies"}, "offers": [{"@type": "Offer", "price": "59.00", "priceCurrency": "USD", "availability": "https://schema.org/InStock"}, {"@type": "Offer", "price": "249.00", "priceCurrency": "USD", "availability": "https://schema.org/InStock"}]}</script>
   <style>
     :root { --ink:#0F172A; --muted:#475569; --blue:#1E40AF; --blue-bg:#EFF6FF; --green:#15803D; --red:#C8442B; --border:#CBD5E1; --bg:#F8FAFC; }
     * { box-sizing: border-box; }
     body { margin:0; font-family:'Segoe UI',Inter,-apple-system,sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; }
-    .container { max-width: 1080px; margin: 0 auto; padding: 28px 16px 56px; }
-    header { background:#FFF; border:1px solid var(--border); padding:28px 30px; margin-bottom:22px; border-radius:6px;
+    .container { max-width: 1080px; margin: 0 auto; padding: 24px 16px 56px; }
+    header { background:#FFF; border:1px solid var(--border); padding:26px 28px; margin-bottom:20px; border-radius:6px;
       background-image:linear-gradient(to right,rgba(148,163,184,.13) 1px,transparent 1px),linear-gradient(to bottom,rgba(148,163,184,.13) 1px,transparent 1px); background-size:20px 20px; }
     .badge { display:inline-block; font-family:Consolas,monospace; font-size:12px; padding:3px 9px; border:1px solid var(--border); background:#FFF; border-radius:4px; color:var(--blue); font-weight:600; }
     h1 { font-size:25px; margin:10px 0; line-height:1.28; }
@@ -25,23 +36,33 @@
     .price { font-family:Consolas,monospace; font-size:26px; font-weight:700; color:var(--blue); margin:6px 0; }
     textarea, select { width:100%; font-family:Consolas,monospace; font-size:12px; padding:10px; border:1px solid var(--border); border-radius:4px; margin-top:6px; background:#F8FAFC; }
     .result-box { margin-top:12px; padding:14px; background:var(--blue-bg); border:1px solid #93C5FD; border-radius:5px; font-size:13px; }
+    .proof-section { margin-top:20px; background:#FFF; border:1px solid var(--border); border-radius:6px; padding:20px 22px; }
+    .cmp-table { width:100%; border-collapse:collapse; font-size:13px; margin-top:12px; }
+    .cmp-table th, .cmp-table td { border:1px solid var(--border); padding:8px 10px; text-align:left; }
+    .cmp-table th { background:#F1F5F9; font-weight:700; }
+    .fig-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; margin-top:14px; }
+    .fig-box { border:1px solid var(--border); border-radius:5px; padding:10px; background:#FAFAFA; }
+    .fig-box img { width:100%; height:auto; display:block; border-radius:3px; }
+    .fig-cap { font-size:12px; color:var(--muted); margin-top:6px; }
     footer { margin-top:28px; padding-top:16px; border-top:1px solid var(--border); font-size:12.5px; color:var(--muted); display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; }
-  </style>
+</style>
 </head>
 <body>
   <div class="container">
+    <nav aria-label="Dekan AI Security Suite" style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:6px;padding:10px 14px;margin-bottom:16px;font-size:12.5px;display:flex;flex-wrap:wrap;align-items:center;gap:8px"><strong style="color:#0F172A;margin-right:4px">Dekan 2026 AI Security &amp; Compliance Suite:</strong><a href="https://dekantechnologies.github.io/agentguard-pro/" style="color:#1E40AF;text-decoration:none;padding:5px 10px;border:1px solid #BFDBFE;background:#FFF;border-radius:4px;font-weight:600">① AgentGuard Pro v4.2 (Agent FinOps & MCP Firewall · $49/$199)</a><span style="background:#1E40AF;color:#FFF;padding:5px 10px;border-radius:4px;font-weight:700">② WebShield Pro v3.2 (OWASP #1 SAST & Anti-AI WAF · $59/$249)</span><a href="https://dekantechnologies.github.io/complyguard-pro/" style="color:#1E40AF;text-decoration:none;padding:5px 10px;border:1px solid #BFDBFE;background:#FFF;border-radius:4px;font-weight:600">③ ComplyGuard Pro v1.0 (Checksum PII Vault & EU AI Act BOM · $69/$279)</a></nav>
     <header>
-      <span class="badge">WebShield Pro v3.1 Global · #1 OWASP BenchmarkPython (J=+0.855) · Python + TypeScript Symbolic Taint + Anti-AI WAF</span>
-      <h1>Defend Customer PII &amp; LLM Endpoints Against Autonomous AI Hacking Agents — Pass Global 48h/72h Privacy Audits (GDPR · CCPA · SG PDPA · HK PDPO)</h1>
-      <p style="color:var(--muted);font-size:14.5px;max-width:880px;margin:0">
-        Autonomous AI hacking frameworks (<code>PentAGI</code>, <code>Nuclei</code>) compromise exposed <code>NEXT_PUBLIC_</code> keys, unthrottled <code>/api/chat</code> LLM routes, Supabase/Firestore RLS gaps, and <code>.js.map</code> bundles in <strong>&lt;3 hours for $25</strong>. WebShield Pro v3.1 ranks <strong>#1 on official OWASP BenchmarkPython (n=1,230, F1 91.3%)</strong>, runs <strong>100% authorized passive &amp; offline pre-deploy Python/TypeScript audits</strong>, and emits <strong>7 drop-in remediation files</strong> (Cloudflare Anti-AI WAF JSON, <code>vercel.json</code>, Nginx, AI-Bot <code>robots.txt</code>, <code>SARIF v2.1.0</code>, Next.js headers, and Bilingual Board Compliance Certificates).
+      <span class="badge">WebShield Pro v3.2 Global · #1 OWASP BenchmarkPython (J=+0.910, F1=95.0%, 1.03% FPR) · Mozilla 130/100 A+</span>
+      <h1>Defend Customer PII &amp; LLM Endpoints Against Autonomous AI Hacking Agents &mdash; Pass Global 48h/72h Privacy Audits (GDPR · CCPA · NIS2 · SG PDPA · HK PDPO)</h1>
+      <p style="color:var(--muted);font-size:14.5px;max-width:900px;margin:0">
+        Autonomous AI exploit frameworks (<code>PentAGI</code>, <code>Nuclei</code>) compromise exposed <code>NEXT_PUBLIC_</code> keys, unthrottled <code>/api/chat</code> LLM routes, Supabase/Firestore RLS gaps, and <code>.js.map</code> bundles in <strong>&lt;3 hours</strong>. WebShield Pro v3.2 ranks <strong>#1 on official OWASP BenchmarkPython (n=1,230, F1 94.98%, 1.03% FPR &mdash; beating Bearer 73.4% FPR &amp; Bandit 32.8% FPR)</strong>, runs <strong>100% authorized passive &amp; offline Python/TypeScript symbolic taint audits</strong>, and emits <strong>7 drop-in remediation files</strong>.
       </p>
       <div style="margin-top:12px;padding:10px 14px;background:#0F172A;color:#F8FAFC;border-radius:5px;font-family:Consolas,monospace;font-size:12.5px;overflow-x:auto">
         uvx --from git+https://github.com/dekantechnologies/webshield-pro webshield --local-project . --out-dir ./hardening-pack
       </div>
       <div class="cta-row">
-        <a class="btn btn-primary" href="https://buy.stripe.com/eVqaEZ1rAd3F0Ip6iPe3e04" target="_blank" rel="noopener">Instant Download: Company Hardening Kit — $59 USD</a>
-        <a class="btn btn-outline" href="https://buy.stripe.com/3cI00l6LU2p1bn3ePle3e05" target="_blank" rel="noopener">Instant Download: Global Agency &amp; MSP Unlimited Pack — $249 USD</a>
+        <a class="btn btn-primary" href="https://buy.stripe.com/eVqaEZ1rAd3F0Ip6iPe3e04" target="_blank" rel="noopener">Instant Download: Company Hardening Kit &mdash; $59 USD</a>
+        <a class="btn btn-outline" href="https://buy.stripe.com/3cI00l6LU2p1bn3ePle3e05" target="_blank" rel="noopener">Instant Download: Global Agency &amp; MSP White-Label Pack &mdash; $249 USD</a>
+        <a class="btn btn-outline" href="https://github.com/dekantechnologies/webshield-pro" target="_blank" rel="noopener">GitHub Repo &amp; OWASP #1 Proof &rarr;</a>
       </div>
     </header>
 
@@ -51,7 +72,7 @@
         <label style="font-size:12.5px;color:var(--muted)">Select sample stack or paste your own response headers &amp; config snippet (authorized domains only):
           <select id="presetSel">
             <option value="unhardened">Typical E-Commerce / SME Site (Default Next.js / WordPress / Express)</option>
-            <option value="hardened">Hardened Enterprise FinTech Baseline (WebShield Pro Applied)</option>
+            <option value="hardened">Hardened Enterprise FinTech Baseline (WebShield Pro v3.2 Applied)</option>
           </select>
           <textarea id="hdrInput" rows="8"></textarea>
         </label>
@@ -62,31 +83,69 @@
       </section>
 
       <section class="card featured">
-        <span class="badge">100% Unattended Instant ZIP Redirect · Official Stripe Tax Invoice</span>
-        <h2 style="margin-top:10px">Global Self-Serve Defensive Licenses</h2>
+        <span class="badge">100% Unattended Instant ZIP Redirect · Official Stripe PDF Tax Invoice</span>
+        <h2 style="margin-top:10px">Global Self-Serve Defensive Licenses (v3.2)</h2>
         <div style="border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:14px">
-          <strong>1. Single Company Kit (Offline Code Auditor + Passive Grader + WAF Generator)</strong>
+          <strong>1. Single Company Hardening Kit (Symbolic SAST + Passive Grader + WAF Pack)</strong>
           <div class="price">$59 USD <span style="font-size:13px;font-weight:400;color:var(--muted)">one-time · instant automated ZIP download</span></div>
           <p style="font-size:13px;color:var(--muted);margin:4px 0 10px">
-            Includes offline <code>NEXT_PUBLIC_/.env/.map/unauth-API</code> source scanner, authorized passive HTTP/Cookie/DMARC grader, ready-to-import Cloudflare Anti-AI WAF JSON, Nginx/Next.js configs, and GDPR/CCPA/PDPA/HK-PDPO 48h Readiness HTML Report.
+            Includes offline Python &amp; TypeScript/Next.js symbolic taint scanner, authorized passive HTTP/Cookie/DMARC grader, ready-to-import Cloudflare Anti-AI WAF JSON, Next.js <code>130/100 A+</code> middleware, Supabase RLS lockdown SQL, and GDPR/CCPA/PDPA/HK-PDPO 48h HTML dossier.
           </p>
           <a class="btn btn-primary" style="width:100%" href="https://buy.stripe.com/eVqaEZ1rAd3F0Ip6iPe3e04" target="_blank" rel="noopener">Buy &amp; Download Company Kit ($59 USD)</a>
         </div>
         <div>
           <strong>2. Global Web Agency, MSP &amp; Outsourced Data-Processor Unlimited Pack</strong>
-          <div class="price">$249 USD <span style="font-size:13px;font-weight:400;color:var(--muted)">one-time · unlimited client domains &amp; white-label reports</span></div>
+          <div class="price">$249 USD <span style="font-size:13px;font-weight:400;color:var(--muted)">one-time · unlimited client domains &amp; white-label certificates</span></div>
           <p style="font-size:13px;color:var(--muted);margin:4px 0 10px">
-            Built for web agencies, software consultancies, and MSPs globally (now directly liable as Data Processors under EU GDPR, NIS2 &amp; HK PDPO 2026). Generate white-label bilingual client handover certificates + daily GitHub Action drift alerts.
+            Built for web agencies, software consultancies &amp; MSPs (directly liable as Data Processors under EU GDPR, NIS2 &amp; HK PDPO 2026). Includes <code>pro_suite/agency_whitelabel_and_batch_auditor.py</code> for custom-branded bilingual client handover certificates + daily drift CI.
           </p>
           <a class="btn btn-outline" style="width:100%" href="https://buy.stripe.com/3cI00l6LU2p1bn3ePle3e05" target="_blank" rel="noopener">Buy Global Agency Unlimited Pack ($249 USD)</a>
         </div>
       </section>
     </div>
 
+    
+    <section class="proof-section">
+      <h2>Verified #1 Public Benchmark Proof (5,140 Real Test Cases) &amp; Open-Core vs. Commercial Pro Suite</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin:0 0 8px">
+        Every metric below is deterministically reproducible offline via <a href="https://github.com/dekantechnologies/webshield-pro/blob/main/BENCHMARK_LEADERBOARD.md" target="_blank" rel="noopener"><code>BENCHMARK_LEADERBOARD.md</code></a>. Zero telemetry, zero external Python dependencies.
+      </p>
+      <div class="fig-grid">
+        <div class="fig-box">
+          <a href="./assets/benchmark_ablation_nature.png" target="_blank" rel="noopener">
+            <img src="./assets/benchmark_ablation_nature.png" alt="Empirical SOTA Benchmark and Algorithmic Ablation Across 5,140 Cases" loading="lazy" />
+          </a>
+          <div class="fig-cap"><strong>Empirical SOTA Benchmark &amp; Ablation (n = 5,140):</strong> #1 Youden's J across OWASP BenchmarkPython (+0.910), MCPTox (+0.755, 0% FPR), InjecAgent (+0.718, 0% FPR), and Global Checksum PII (+1.000, 0% FPR).</div>
+        </div>
+        <div class="fig-box">
+          <a href="./assets/architecture_paperdraw.png" target="_blank" rel="noopener">
+            <img src="./assets/architecture_paperdraw.png" alt="Dekan Deterministic Algorithmic Architecture" loading="lazy" />
+          </a>
+          <div class="fig-cap"><strong>Deterministic Algorithmic Pipeline:</strong> 4-Pillar MCP Isolation + SHA-256 Lockfile, 4-Tuple Symbolic Lattice D=&lt;t,c,S,M&gt;, and Exact Checksum Bijective PII Vault.</div>
+        </div>
+      </div>
+      <table class="cmp-table">
+        <thead>
+          <tr><th>Capability / Deliverable</th><th>Free Open-Core Repo (MIT CLI)</th><th>Paid Commercial Suite (.zip Instant Redirect)</th></tr>
+        </thead>
+        <tbody>
+          
+          <tr><td>Single-Project Python &amp; TypeScript/Next.js Symbolic Taint CLI + Local MCP Server</td><td>Included</td><td><strong>Included</strong></td></tr>
+          <tr><td>Baseline 7-File Cloudflare Anti-AI WAF, Nginx, <code>robots.txt</code> &amp; <code>SARIF v2.1.0</code> Output</td><td>Included</td><td><strong>Included</strong></td></tr>
+          <tr><td><strong>White-Label Multi-Client Batch Portfolio Auditor &amp; Drift Ledger (<code>agency_portfolio_summary.csv</code>)</strong></td><td>&mdash;</td><td><strong style="color:#15803D">Included (<code>pro_suite/agency_whitelabel_and_batch_auditor.py</code>)</strong></td></tr>
+          <tr><td><strong>Custom-Branded Bilingual (EN/繁中) Client Handover Certificates (<code>--agency-name</code>, <code>--brand-hex</code>)</strong></td><td>&mdash;</td><td><strong style="color:#15803D">Included (<code>pro_suite/</code>)</strong></td></tr>
+          <tr><td><strong>Production Next.js LLM Rate-Limit Middleware (<code>130/100 A+</code>), Supabase RLS Lockdown SQL &amp; Daily Drift CI</strong></td><td>&mdash;</td><td><strong style="color:#15803D">Included (6 production <code>hardening_templates/</code>)</strong></td></tr>
+          <tr><td><strong>Commercial / Unlimited Client Domain White-Label License + Official Stripe PDF Tax Invoice</strong></td><td>&mdash;</td><td><strong style="color:#1E40AF">Included ($59 Company / $249 Global Agency &amp; MSP)</strong></td></tr>
+    
+        </tbody>
+      </table>
+    </section>
+
+
     <footer>
       <span>&copy; 2026 Dekan Technologies Co. · Ethical Authorized Defensive Software Only (Zero Unauthorized Scanning)</span>
       <span>Enterprise &amp; Billing Support: rwu@dekantechnologies.com</span>
-      <span>MCP Directory: <a href="https://glama.ai/mcp/servers/dekantechnologies/webshield-pro" target="_blank" rel="noopener">Glama MCP Listing</a> · <a href="https://github.com/dekantechnologies/webshield-pro/blob/main/BENCHMARK_LEADERBOARD.md" target="_blank" rel="noopener">OWASP #1 Leaderboard</a></span>
+      <span>Verified Listings: <a href="https://glama.ai/mcp/servers/dekantechnologies/webshield-pro" target="_blank" rel="noopener">Glama MCP Directory</a> · <a href="https://github.com/dekantechnologies/webshield-pro/blob/main/BENCHMARK_LEADERBOARD.md" target="_blank" rel="noopener">OWASP #1 Leaderboard</a> · <a href="./llms.txt">llms.txt</a></span>
     </footer>
   </div>
   <script>
@@ -115,10 +174,10 @@
       const grade = score >= 92 ? "A+" : (score >= 80 ? "A" : (score >= 68 ? "B" : (score >= 50 ? "C" : "F")));
       const col = score >= 80 ? "#15803D" : "#C8442B";
       document.getElementById("gradeOut").innerHTML =
-        `<div><strong>Defense Score: <span style="color:${col};font-size:16px">${score}/100 (Grade ${grade})</span></strong> · Issues Found: <strong>${issues.length}</strong></div>` +
+        `<div><strong>Defense Score: <span style="color:${col};font-size:16px">${score}/100 (Grade ${grade})</span></strong> &middot; Issues Found: <strong>${issues.length}</strong></div>` +
         (issues.length ? `<ul style="margin:6px 0 8px;padding-left:18px">${issues.map(x => `<li>${x}</li>`).join("")}</ul>` : `<p style="color:#15803D;margin:6px 0">All baseline passive anti-AI-intrusion controls verified!</p>`) +
-        `<div style="font-size:12px;color:#475569"><strong>Regulatory Penalty Exposure if Breached:</strong> EU GDPR (€20M / 4% global turnover · 72h) · HK PDPO 2026 (HK$8M / 10% · 48h mandatory notice) · SG PDPA (S$1M · 72h) · US SEC/CCPA.</div>` +
-        `<div style="margin-top:8px"><a href="https://buy.stripe.com/eVqaEZ1rAd3F0Ip6iPe3e04" target="_blank" style="color:#1E40AF;font-weight:700">Download Auto-Generated Cloudflare Anti-AI WAF + Nginx/Next.js Fix Pack ($59) &rarr;</a></div>`;
+        `<div style="font-size:12px;color:#475569"><strong>Regulatory Penalty Exposure if Breached:</strong> EU GDPR (&euro;20M / 4% global turnover &middot; 72h) &middot; HK PDPO 2026 (HK$8M / 10% &middot; 48h mandatory notice) &middot; SG PDPA (S$1M &middot; 72h) &middot; US SEC/CCPA.</div>` +
+        `<div style="margin-top:8px"><a href="https://buy.stripe.com/eVqaEZ1rAd3F0Ip6iPe3e04" target="_blank" style="color:#1E40AF;font-weight:700">Download WebShield Pro v3.2 Anti-AI WAF + Symbolic SAST Fix Pack ($59) &rarr;</a></div>`;
     }
     document.getElementById("btnGrade").addEventListener("click", gradeNow);
     gradeNow();
