@@ -1,0 +1,9 @@
+{
+  "actorSpecification": 1,
+  "name": "webshield-pro-global-mcp",
+  "title": "WebShield Pro \u2014 Global Anti-AI-Hacker & GDPR/CCPA/PDPO Website Posture Auditor (MCP)",
+  "description": "Authorized passive website security & global privacy compliance MCP server emitting Cloudflare Anti-AI WAF rules.",
+  "version": "1.0",
+  "usesStandbyMode": true,
+  "dockerfile": "../Dockerfile"
+}

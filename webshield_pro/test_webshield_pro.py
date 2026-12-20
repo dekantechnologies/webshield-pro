@@ -1,0 +1,105 @@
+# -*- coding: utf-8 -*-
+import json
+import os
+import shutil
+import tempfile
+import unittest
+from webshield_pro import audit_local_web_project, audit_passive_http_posture, generate_remediation_pack
+from webshield_mcp_server import handle_rpc
+
+
+class TestWebShieldProGlobal(unittest.TestCase):
+    def test_1_legal_guardrail_blocks_unauthorized_third_party_scan(self):
+        with self.assertRaises(PermissionError):
+            audit_passive_http_posture({"Server": "nginx/1.18.0"}, owner_authorized=False)
+
+    def test_2_vulnerable_headers_and_cookies_score_low_and_flag_5_global_regimes(self):
+        rep = audit_passive_http_posture(
+            headers={"Server": "nginx/1.18.0", "Access-Control-Allow-Origin": "*"},
+            set_cookies=["sessionid=abc123; Path=/"],
+            dns_txt_records=["v=spf1 include:_spf.google.com ~all"],  # missing DMARC
+            target_label="https://legacy-shop.example",
+            owner_authorized=True
+        )
+        self.assertLess(rep["defense_score_100"], 45)
+        self.assertIn(rep["letter_grade"], ("D", "F"))
+        self.assertEqual(len(rep["global_regulatory_exposure"]), 5)
+        codes = {r["jurisdiction_code"] for r in rep["global_regulatory_exposure"]}
+        self.assertIn("EU_GDPR_NIS2", codes)
+        self.assertIn("US_CCPA_SEC_OWASP", codes)
+        self.assertIn("HK_PDPO_CAP653", codes)
+        self.assertIn("SG_PDPA_MAS", codes)
+
+    def test_3_hardened_headers_achieve_grade_A_plus(self):
+        rep = audit_passive_http_posture(
+            headers={
+                "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+                "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'",
+                "X-Frame-Options": "DENY",
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "strict-origin-when-cross-origin",
+                "Permissions-Policy": "camera=(), microphone=()",
+            },
+            set_cookies=["sid=xyz; Secure; HttpOnly; SameSite=Strict"],
+            dns_txt_records=["v=spf1 -all", "v=DMARC1; p=reject;"],
+            owner_authorized=True
+        )
+        self.assertEqual(rep["defense_score_100"], 100)
+        self.assertEqual(rep["letter_grade"], "A+")
+
+    def test_4_local_webapp_scanner_catches_public_dump_bundle_secret_sourcemap_and_open_api(self):
+        tmp = tempfile.mkdtemp(prefix="ws_proj_")
+        try:
+            os.makedirs(os.path.join(tmp, "public"), exist_ok=True)
+            os.makedirs(os.path.join(tmp, "app", "api", "customers"), exist_ok=True)
+            with open(os.path.join(tmp, "public", "backup.sql"), "w", encoding="utf-8") as f:
+                f.write("SELECT * FROM users;")
+            with open(os.path.join(tmp, "next.config.js"), "w", encoding="utf-8") as f:
+                f.write("module.exports = { productionBrowserSourceMaps: true, NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9' }")
+            with open(os.path.join(tmp, "app", "api", "customers", "route.ts"), "w", encoding="utf-8") as f:
+                f.write("export async function GET() { return Response.json({all_customers: []}); }")
+            rep = audit_local_web_project(tmp)
+            self.assertGreaterEqual(rep["critical_count"], 2)
+            ids = {x["id"] for x in rep["findings"]}
+            self.assertIn("WS-PUB-001", ids)
+            self.assertIn("WS-BUNDLE-002", ids)
+            self.assertIn("WS-MAP-004", ids)
+            self.assertIn("WS-API-005", ids)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_5_remediation_pack_generates_valid_cloudflare_waf_and_bilingual_html(self):
+        rep = audit_passive_http_posture({"Server": "Apache/2.4.41"}, owner_authorized=True)
+        pack = generate_remediation_pack(rep, "Global FinTech Ltd")
+        waf = json.loads(pack["cloudflare_anti_ai_waf_rules.json"])
+        self.assertEqual(len(waf["rules"]), 2)
+        self.assertIn("pentagi", waf["rules"][0]["expression"])
+        self.assertIn("Global FinTech Ltd", pack["global_privacy_and_security_report.html"])
+        self.assertIn("GDPR", pack["global_privacy_and_security_report.html"])
+        self.assertIn("香港私隱條例", pack["global_privacy_and_security_report.html"])
+
+    def test_6_mcp_server_initialize_and_tools_list(self):
+        init = handle_rpc({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+        self.assertEqual(init["result"]["serverInfo"]["name"], "webshield-pro-global-mcp")
+        tl = handle_rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        self.assertEqual(len(tl["result"]["tools"]), 2)
+
+    def test_7_mcp_server_enforces_legal_authorization_guardrail(self):
+        res = handle_rpc({
+            "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+            "params": {"name": "audit_passive_website_headers", "arguments": {"headers": {}, "owner_authorized": False}}
+        })
+        self.assertIn("error", res)
+        self.assertIn("LEGAL GUARDRAIL", res["error"]["message"])
+
+    def test_8_mcp_server_authorized_audit_returns_waf_rules(self):
+        res = handle_rpc({
+            "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+            "params": {"name": "audit_passive_website_headers", "arguments": {"headers": {"Server": "Express"}, "owner_authorized": True}}
+        })
+        payload = json.loads(res["result"]["content"][0]["text"])
+        self.assertIn("cloudflare_waf_preview", payload)
+
+
+if __name__ == "__main__":
+    unittest.main()
