@@ -77,12 +77,32 @@ def handle_rpc(req: dict) -> dict | None:
     return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": f"Unknown method: {method}"}}
 
 
+def _read_rpc_message() -> dict | None:
+    line = sys.stdin.readline()
+    if not line:
+        return None
+    stripped = line.strip()
+    if not stripped:
+        return {}
+    if stripped.lower().startswith("content-length:"):
+        length = int(stripped.split(":", 1)[1].strip())
+        while True:
+            hdr = sys.stdin.readline()
+            if not hdr or hdr in ("\r\n", "\n"):
+                break
+        body = sys.stdin.read(length)
+        return json.loads(body) if body else None
+    return json.loads(stripped)
+
+
 def mcp_main() -> None:
-    for line in sys.stdin:
-        line = line.strip()
-        if not line:
+    while True:
+        msg = _read_rpc_message()
+        if msg is None:
+            break
+        if not msg:
             continue
-        resp = handle_rpc(json.loads(line))
+        resp = handle_rpc(msg)
         if resp is not None:
             sys.stdout.write(json.dumps(resp) + "\n")
             sys.stdout.flush()
