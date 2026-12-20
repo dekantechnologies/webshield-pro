@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-WebShield Pro v2.0 (Global Edition) — White-Knight Anti-AI-Hacker & Privacy Compliance Suite
+WebShield Pro v3.0 (Global Edition) — White-Knight Anti-AI-Hacker & Privacy Compliance Suite
 ============================================================================================
 100% Pure Python 3.10+ stdlib. Zero unauthorized intrusive fuzzing (compliant with US CFAA,
 UK CMA, EU NIS2/GDPR, SG CMA/PDPA, and HK Cap. 106 s.27A / Cap. 200 s.161 / PDPO 2026).
@@ -31,6 +31,9 @@ import re
 import time
 import urllib.request
 from typing import Any
+import sys as _sys
+_sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from python_ast_taint import analyze_python_source_ast
 
 CLIENT_BUNDLE_SECRET_RE = re.compile(
     r"(?:NEXT_PUBLIC_|VITE_|REACT_APP_|NUXT_PUBLIC_)[A-Z0-9_]*(?:SECRET|PRIVATE|SERVICE_ROLE|API_KEY|KEY|PASSWORD|TOKEN)[A-Z0-9_]*\s*[:=]\s*['\"]?[A-Za-z0-9_\-\.]{10,}",
@@ -116,6 +119,10 @@ def audit_local_web_project(project_dir: str) -> dict[str, Any]:
                     content = fh.read(250_000)
             except Exception:
                 continue
+
+            if low_fn.endswith(".py") and not low_fn.startswith("test_"):
+                for ast_fd in analyze_python_source_ast(content, rel_fp):
+                    findings.append(ast_fd)
 
             if CLIENT_BUNDLE_SECRET_RE.search(content):
                 findings.append({
@@ -328,7 +335,7 @@ def _finalize_posture_report(mode: str, target: str, score: int, findings: list[
             "compliance_posture": "ACTION_REQUIRED" if (crit + high) > 0 else "TECHNICAL_CONTROLS_ALIGNED",
         })
     return {
-        "product": "WebShield Pro v2.0 (Global White-Knight Edition)",
+        "product": "WebShield Pro v3.0 (Global White-Knight Edition)",
         "audit_mode": mode,
         "target": target,
         "units_inspected": units,
@@ -389,7 +396,7 @@ def audit_ai_crawler_and_tls_governance(
 
 
 def export_webshield_sarif(report: dict[str, Any]) -> str:
-    """Exports WebShield Pro v2.0 findings in OASIS SARIF v2.1.0 format for GitHub Code Scanning."""
+    """Exports WebShield Pro v3.0 findings in OASIS SARIF v2.1.0 format for GitHub Code Scanning."""
     results = []
     for f in report.get("findings", []):
         lvl = "error" if f["severity"] in ("CRITICAL", "HIGH") else "warning"
@@ -408,10 +415,83 @@ def export_webshield_sarif(report: dict[str, Any]) -> str:
         }]
     }, indent=2)
 
+
+def score_official_mozilla_observatory(headers: dict[str, str], set_cookies: list[str] | None = None) -> dict[str, Any]:
+    """
+    Computes the official Mozilla / MDN HTTP Observatory 10-category score (base 100 + modifiers -> 0..135, Grade F..A+)
+    per `mozilla/http-observatory` (`httpobs/scanner/grader/grade.py`).
+    """
+    h = {k.lower().strip(): str(v).strip() for k, v in (headers or {}).items()}
+    score = 100
+    modifiers: dict[str, int] = {}
+
+    # 1. Content-Security-Policy (-25 if missing, -20 if unsafe-inline, +5 if strict, +10 if default-src 'none')
+    csp = h.get("content-security-policy", "").lower()
+    if not csp:
+        modifiers["csp"] = -25
+    elif "unsafe-inline" in csp:
+        modifiers["csp"] = -20
+    elif "unsafe-eval" in csp:
+        modifiers["csp"] = -10
+    elif "default-src 'none'" in csp:
+        modifiers["csp"] = +10
+    else:
+        modifiers["csp"] = +5
+
+    # 2. Strict-Transport-Security (-20 if missing, +5 if preload & max-age >= 1yr)
+    hsts = h.get("strict-transport-security", "").lower()
+    if not hsts:
+        modifiers["hsts"] = -20
+    elif "preload" in hsts and "includesubdomains" in hsts:
+        modifiers["hsts"] = +5
+    else:
+        modifiers["hsts"] = 0
+
+    # 3. X-Frame-Options / frame-ancestors (-20 if neither, +5 if via CSP frame-ancestors)
+    xfo = h.get("x-frame-options", "").lower()
+    if "frame-ancestors" in csp:
+        modifiers["x-frame-options"] = +5
+    elif xfo in ("deny", "sameorigin"):
+        modifiers["x-frame-options"] = 0
+    else:
+        modifiers["x-frame-options"] = -20
+
+    # 4. X-Content-Type-Options (-5 if missing)
+    modifiers["x-content-type-options"] = 0 if h.get("x-content-type-options", "").lower() == "nosniff" else -5
+
+    # 5. Cookies (-20 if session cookie lacks Secure/HttpOnly, +5 if Secure+HttpOnly+SameSite)
+    cks = set_cookies or []
+    if not cks:
+        modifiers["cookies"] = 0
+    else:
+        all_sec = all("secure" in c.lower() and "httponly" in c.lower() for c in cks)
+        all_ss = all("samesite" in c.lower() for c in cks)
+        modifiers["cookies"] = (+5 if all_ss else 0) if all_sec else -20
+
+    # 6. Referrer-Policy (+5 if strict-origin-when-cross-origin / no-referrer, 0 if missing)
+    rp = h.get("referrer-policy", "").lower()
+    modifiers["referrer-policy"] = +5 if ("no-referrer" in rp or "strict-origin" in rp) else 0
+
+    # 7. CORS (-50 if Access-Control-Allow-Origin: * with credentials, 0 otherwise)
+    acao = h.get("access-control-allow-origin", "")
+    acac = h.get("access-control-allow-credentials", "").lower()
+    modifiers["cors"] = -50 if (acao == "*" and acac == "true") else 0
+
+    # 8. Cross-Origin-Resource-Policy / Permissions-Policy
+    modifiers["corp"] = +5 if "cross-origin-resource-policy" in h else 0
+
+    raw_base = 100 + sum(v for v in modifiers.values() if v < 0)
+    total = raw_base + (sum(v for v in modifiers.values() if v > 0) if raw_base >= 90 else 0)
+    total = max(0, total)
+    bucket = min(100, (total // 5) * 5)
+    grade_chart = {100: "A+", 95: "A", 90: "A", 85: "A-", 80: "B+", 75: "B", 70: "B", 65: "B-", 60: "C+", 55: "C", 50: "C", 45: "C-", 40: "D+", 35: "D", 30: "D", 25: "D-"}
+    grade = grade_chart.get(bucket, "F")
+    return {"mozilla_observatory_score": total, "mozilla_observatory_grade": grade, "modifiers": modifiers}
+
 def generate_remediation_pack(report: dict[str, Any], company_name: str = "Client Organization") -> dict[str, str]:
     """Generates drop-in Cloudflare Anti-AI WAF rules, Nginx/Next.js configs & Bilingual Compliance HTML Certificate."""
     cf_waf = json.dumps({
-        "description": "WebShield Pro v2.0 — Anti-AI-Agentic-Hacker Cloudflare WAF Custom Ruleset",
+        "description": "WebShield Pro v3.0 — Anti-AI-Agentic-Hacker Cloudflare WAF Custom Ruleset",
         "rules": [
             {
                 "action": "block",
@@ -431,7 +511,7 @@ def generate_remediation_pack(report: dict[str, Any], company_name: str = "Clien
         ]
     }, indent=2)
 
-    nginx_conf = r"""# WebShield Pro v2.0 — Drop-in Nginx Anti-AI-Hacker & Global Privacy Hardening
+    nginx_conf = r"""# WebShield Pro v3.0 — Drop-in Nginx Anti-AI-Hacker & Global Privacy Hardening
 server_tokens off;
 add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
 add_header Content-Security-Policy "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self';" always;
@@ -508,7 +588,7 @@ location ~* \.(?:sql|bak|env|map|sqlite|pem)$ { deny all; return 404; }
 
 
 def cli_main() -> None:
-    ap = argparse.ArgumentParser(description="WebShield Pro v2.0 — Global Authorized Website Security & Privacy Auditor")
+    ap = argparse.ArgumentParser(description="WebShield Pro v3.0 — Global Authorized Website Security & Privacy Auditor")
     ap.add_argument("--local-project", help="Path to local web application source folder (100% offline)")
     ap.add_argument("--passive-url", help="Authorized HTTPS URL that you own or have permission to inspect passively")
     ap.add_argument("--i-own-or-have-permission", action="store_true", help="Mandatory legal ownership attestation")

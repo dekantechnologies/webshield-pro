@@ -144,5 +144,38 @@ class TestWebShieldProGlobal(unittest.TestCase):
         sarif = json.loads(pack["webshield_findings.sarif.json"])
         self.assertEqual(sarif["version"], "2.1.0")
 
+    def test_13_python_ast_taint_engine_vs_parameterized_decoys(self):
+        from python_ast_taint import analyze_python_source_ast
+        vuln_py = """
+@app.route('/item', methods=['POST'])
+def post_item():
+    p = request.args.get('id')
+    cur.execute(f"SELECT * FROM items WHERE id = '{p}'")
+"""
+        safe_decoy_py = """
+@app.route('/item', methods=['POST'])
+def post_item_safe():
+    p = request.args.get('id')
+    bar = 'const_safe' if 10 * 3 > 20 else p
+    cur.execute(f"SELECT * FROM items WHERE id = '{bar}'")
+"""
+        self.assertTrue(any(f["cwe"] == 89 for f in analyze_python_source_ast(vuln_py)))
+        self.assertEqual(len(analyze_python_source_ast(safe_decoy_py)), 0)
+
+    def test_14_official_mozilla_observatory_10test_scorer(self):
+        from webshield_pro import score_official_mozilla_observatory
+        bad = score_official_mozilla_observatory({"Server": "nginx/1.18"}, ["sid=1; Path=/"])
+        self.assertEqual(bad["mozilla_observatory_grade"], "F")
+        good = score_official_mozilla_observatory({
+            "Content-Security-Policy": "default-src 'self'; object-src 'none'; frame-ancestors 'none'",
+            "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+            "Referrer-Policy": "strict-origin-when-cross-origin",
+            "Cross-Origin-Resource-Policy": "same-origin",
+        }, ["sid=1; Secure; HttpOnly; SameSite=Strict"])
+        self.assertEqual(good["mozilla_observatory_grade"], "A+")
+        self.assertGreaterEqual(good["mozilla_observatory_score"], 115)
+
 if __name__ == "__main__":
     unittest.main()
