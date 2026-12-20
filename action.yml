@@ -1,0 +1,24 @@
+name: 'WebShield Pro Global — Anti-AI-Hacker & GDPR/CCPA/PDPO CI Gate'
+description: '100% offline pre-deploy scan for exposed frontend secrets, unthrottled /api/chat LLM routes, RLS bypass & code sinks; emits Cloudflare WAF & SARIF.'
+author: 'Dekan Technologies Co.'
+branding:
+  icon: 'lock'
+  color: 'blue'
+inputs:
+  project-dir:
+    description: 'Web application directory to scan offline'
+    required: false
+    default: '.'
+  out-dir:
+    description: 'Output directory for Cloudflare WAF JSON, Vercel/Nginx configs, SARIF 2.1.0 & Board Compliance HTML'
+    required: false
+    default: './webshield-hardening-pack'
+runs:
+  using: 'composite'
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - shell: bash
+      run: |
+        python "${{ github.action_path }}/webshield_pro/webshield_pro.py" --local-project "${{ inputs.project-dir }}" --out-dir "${{ inputs.out-dir }}"

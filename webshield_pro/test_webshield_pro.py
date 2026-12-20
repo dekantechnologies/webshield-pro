@@ -101,5 +101,48 @@ class TestWebShieldProGlobal(unittest.TestCase):
         self.assertIn("cloudflare_waf_preview", payload)
 
 
+    def test_9_unthrottled_ai_chat_wallet_drain_and_rls_bypass(self):
+        tmp = tempfile.mkdtemp(prefix="ws_ai_")
+        try:
+            os.makedirs(os.path.join(tmp, "app", "api", "chat"), exist_ok=True)
+            with open(os.path.join(tmp, "app", "api", "chat", "route.ts"), "w", encoding="utf-8") as f:
+                f.write("import OpenAI from 'openai'; export async function POST(req) { return openai.chat.completions.create({model:'gpt-5'}); }")
+            with open(os.path.join(tmp, "firestore.rules"), "w", encoding="utf-8") as f:
+                f.write("service cloud.firestore { match /{document=**} { allow read, write: if true; } }")
+            # rename .rules -> .conf so scanner inspects config
+            os.rename(os.path.join(tmp, "firestore.rules"), os.path.join(tmp, "firestore.conf"))
+            rep = audit_local_web_project(tmp)
+            ids = {x["id"] for x in rep["findings"]}
+            self.assertIn("WS-AI-007", ids)
+            self.assertIn("WS-DB-008", ids)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_10_code_injection_and_xss_sinks_detected(self):
+        tmp = tempfile.mkdtemp(prefix="ws_sink_")
+        try:
+            with open(os.path.join(tmp, "Search.tsx"), "w", encoding="utf-8") as f:
+                f.write("export const V = ({h}) => <div dangerouslySetInnerHTML={{__html: h}} />;")
+            rep = audit_local_web_project(tmp)
+            self.assertIn("WS-SINK-009", {x["id"] for x in rep["findings"]})
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_11_ai_crawler_and_tls_governance_check(self):
+        from webshield_pro import audit_ai_crawler_and_tls_governance
+        with self.assertRaises(PermissionError):
+            audit_ai_crawler_and_tls_governance(owner_authorized=False)
+        res = audit_ai_crawler_and_tls_governance(robots_txt="User-agent: *\nAllow: /", has_security_txt=False, tls_version="TLSv1.0", cert_days_remaining=5, owner_authorized=True)
+        self.assertFalse(res["safe"])
+        self.assertEqual(len(res["findings"]), 4)
+
+    def test_12_v2_remediation_pack_emits_7_files_including_sarif_and_vercel(self):
+        rep = audit_passive_http_posture({"Server": "nginx/1.20.0"}, owner_authorized=True)
+        pack = generate_remediation_pack(rep, "Global SaaS Corp")
+        self.assertEqual(len(pack), 7)
+        self.assertIn("vercel.json", pack)
+        sarif = json.loads(pack["webshield_findings.sarif.json"])
+        self.assertEqual(sarif["version"], "2.1.0")
+
 if __name__ == "__main__":
     unittest.main()

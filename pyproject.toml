@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "webshield-pro"
+version = "2.0.0"
+description = "Global White-Knight Anti-AI-Hacker Web App Auditor, Cloudflare WAF Generator & GDPR/CCPA/NIS2/PDPA/HK-PDPO Compliance Suite"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Dekan Technologies Co.", email = "rwu@dekantechnologies.com"}]
+keywords = ["cybersecurity", "waf", "cloudflare", "gdpr", "owasp", "nextjs", "mcp-server", "sarif"]
+
+[project.scripts]
+webshield = "webshield_pro.webshield_pro:cli_main"
+webshield-mcp = "webshield_pro.webshield_mcp_server:mcp_main"
+
+[tool.setuptools.packages.find]
+include = ["webshield_pro*"]

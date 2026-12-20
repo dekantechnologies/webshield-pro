@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-WebShield Pro v1.0 — Standard JSON-RPC 2.0 MCP Server (stdio)
+WebShield Pro v2.0 — Standard JSON-RPC 2.0 MCP Server (stdio)
 Enables AI IDEs (Claude Code, Cursor, Cline) & Apify Agents to run authorized pre-deploy
 privacy & anti-AI-hacker audits and generate Cloudflare/Nginx/GDPR/PDPO hardening packs.
 """
 import json
+import os
 import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from webshield_pro import audit_local_web_project, audit_passive_http_posture, generate_remediation_pack
 
 TOOLS = [
@@ -46,7 +48,7 @@ def handle_rpc(req: dict) -> dict | None:
             "result": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "webshield-pro-global-mcp", "version": "1.0.0"}
+                "serverInfo": {"name": "webshield-pro-global-mcp", "version": "2.0.0"}
             }
         }
     if method == "tools/list":
@@ -75,7 +77,7 @@ def handle_rpc(req: dict) -> dict | None:
     return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": f"Unknown method: {method}"}}
 
 
-if __name__ == "__main__":
+def mcp_main() -> None:
     for line in sys.stdin:
         line = line.strip()
         if not line:
@@ -84,3 +86,7 @@ if __name__ == "__main__":
         if resp is not None:
             sys.stdout.write(json.dumps(resp) + "\n")
             sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    mcp_main()

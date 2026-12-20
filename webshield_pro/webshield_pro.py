@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-WebShield Pro v1.0 (Global Edition) — White-Knight Anti-AI-Hacker & Privacy Compliance Suite
+WebShield Pro v2.0 (Global Edition) — White-Knight Anti-AI-Hacker & Privacy Compliance Suite
 ============================================================================================
 100% Pure Python 3.10+ stdlib. Zero unauthorized intrusive fuzzing (compliant with US CFAA,
 UK CMA, EU NIS2/GDPR, SG CMA/PDPA, and HK Cap. 106 s.27A / Cap. 200 s.161 / PDPO 2026).
@@ -42,6 +42,18 @@ RAW_SECRET_RE = re.compile(
 SOURCEMAP_ENABLE_RE = re.compile(r"productionBrowserSourceMaps\s*:\s*true|sourcemap\s*:\s*true", re.I)
 WILDCARD_CORS_RE = re.compile(r"Access-Control-Allow-Origin['\"\s:,]+\*", re.I)
 AUTH_GUARD_HINT_RE = re.compile(r"(?:getServerSession|auth\(|verifyToken|jwt\.|Authorization|requireAuth|current_user|Depends\(|middleware)", re.I)
+
+
+LLM_SDK_CALL_RE = re.compile(r"(?:openai\.|anthropic\.|ChatOpenAI|generateText\s*\(|streamText\s*\(|messages\.create\s*\(|chat\.completions\.create)", re.I)
+RATE_LIMIT_HINT_RE = re.compile(r"(?:ratelimit|Ratelimit|rateLimit|limiter|slowapi|express-rate-limit|upstash|throttle)", re.I)
+SUPABASE_FIREBASE_RISK_RE = re.compile(r"(?:allow\s+read\s*,\s*write\s*:\s*if\s+true|service_role['\"\s:=]+eyJ[A-Za-z0-9_\-]{15,})", re.I)
+DANGEROUS_CODE_SINK_RE = re.compile(
+    r"(?:dangerouslySetInnerHTML|child_process\.exec\s*\([^)]*(?:req\.|params|query|body)|"
+    r"subprocess\.(?:Popen|run|call)\s*\([^)]*shell\s*=\s*True|"
+    r"(?:SELECT|DELETE|UPDATE)\s+.+\$\{(?:req\.|params|query|searchParams)|"
+    r"f['\"](?:SELECT|DELETE|UPDATE)\s+[^'\"]*\{(?:req|request|user_input))",
+    re.I
+)
 
 GLOBAL_REGIMES = {
     "EU_GDPR_NIS2": {
@@ -137,6 +149,30 @@ def audit_local_web_project(project_dir: str) -> dict[str, Any]:
                         "ai_hacker_vector": "41% of 2026 web/AI breaches stem from unauthenticated API routes allowing automated IDOR bulk customer record scraping.",
                         "fix": "Enforce server-side session/JWT authentication & per-IP rate-limiting middleware."
                     })
+
+            if LLM_SDK_CALL_RE.search(content) and not (AUTH_GUARD_HINT_RE.search(content) and RATE_LIMIT_HINT_RE.search(content)):
+                findings.append({
+                    "id": "WS-AI-007", "severity": "CRITICAL", "deduct": 26,
+                    "title": f"Unthrottled or unauthenticated AI/LLM endpoint (Denial-of-Wallet & prompt-leak risk): {rel_fp}",
+                    "ai_hacker_vector": "Autonomous bots abuse unthrottled /api/chat routes to drain $5,000+ in OpenAI/Anthropic API credits overnight and extract RAG data.",
+                    "fix": "Require user authentication + per-IP token-bucket rate limiting (e.g. Upstash/Cloudflare WAF rate rule) on all LLM routes."
+                })
+
+            if SUPABASE_FIREBASE_RISK_RE.search(content):
+                findings.append({
+                    "id": "WS-DB-008", "severity": "CRITICAL", "deduct": 28,
+                    "title": f"Database RLS bypass (`allow read, write: if true` or exposed `service_role` JWT): {rel_fp}",
+                    "ai_hacker_vector": " #1 modern AI-built web app breach vector: bots dump entire Supabase/Firestore customer tables in 1 REST call.",
+                    "fix": "Enable Row-Level Security (RLS) on every table and restrict `service_role` strictly to encrypted backend secrets."
+                })
+
+            if not low_fn.startswith("test_") and DANGEROUS_CODE_SINK_RE.search(content):
+                findings.append({
+                    "id": "WS-SINK-009", "severity": "HIGH", "deduct": 20,
+                    "title": f"Injection / XSS / RCE code sink (SQL interpolation, shell=True, or dangerouslySetInnerHTML): {rel_fp}",
+                    "ai_hacker_vector": "AI exploit agents (`PentAGI`) fuzz interpolated SQL/shell sinks to achieve remote code execution and full DB exfiltration.",
+                    "fix": "Use parameterized prepared statements, avoid `shell=True`, and sanitize HTML output."
+                })
 
             if WILDCARD_CORS_RE.search(content):
                 findings.append({
@@ -292,7 +328,7 @@ def _finalize_posture_report(mode: str, target: str, score: int, findings: list[
             "compliance_posture": "ACTION_REQUIRED" if (crit + high) > 0 else "TECHNICAL_CONTROLS_ALIGNED",
         })
     return {
-        "product": "WebShield Pro v1.0 (Global White-Knight Edition)",
+        "product": "WebShield Pro v2.0 (Global White-Knight Edition)",
         "audit_mode": mode,
         "target": target,
         "units_inspected": units,
@@ -308,10 +344,74 @@ def _finalize_posture_report(mode: str, target: str, score: int, findings: list[
     }
 
 
+
+def audit_ai_crawler_and_tls_governance(
+    robots_txt: str | None = None,
+    has_security_txt: bool = False,
+    tls_version: str = "TLSv1.3",
+    cert_days_remaining: int = 90,
+    owner_authorized: bool = False,
+) -> dict[str, Any]:
+    """Authorized passive check of AI-scraper `robots.txt` governance, RFC 9116 `security.txt`, and TLS hygiene."""
+    if not owner_authorized:
+        raise PermissionError("LEGAL GUARDRAIL BLOCK: `owner_authorized=True` is mandatory.")
+    findings: list[dict[str, Any]] = []
+    if tls_version in ("TLSv1", "TLSv1.0", "TLSv1.1", "SSLv3"):
+        findings.append({
+            "id": "WS-TLS-110", "severity": "CRITICAL", "deduct": 25,
+            "title": f"Deprecated weak TLS protocol negotiated ({tls_version})",
+            "ai_hacker_vector": "Downgrade & cipher attacks expose session tokens in transit.",
+            "fix": "Disable TLS 1.0/1.1 and enforce TLSv1.2 / TLSv1.3."
+        })
+    if cert_days_remaining < 14:
+        findings.append({
+            "id": "WS-TLS-111", "severity": "HIGH", "deduct": 15,
+            "title": f"TLS certificate expiring in {cert_days_remaining} days",
+            "ai_hacker_vector": "Expired certs train users to click through browser warnings, enabling MITM phishing.",
+            "fix": "Enable automated ACME / Let's Encrypt / Cloudflare certificate renewal."
+        })
+    r_low = (robots_txt or "").lower()
+    if "gptbot" not in r_low and "claudebot" not in r_low and "ccbot" not in r_low:
+        findings.append({
+            "id": "WS-BOT-112", "severity": "LOW", "deduct": 5,
+            "title": "No explicit AI-scraper policy (`GPTBot` / `ClaudeBot` / `CCBot`) in `robots.txt`",
+            "ai_hacker_vector": "Unrestricted AI crawlers harvest public customer directories, pricing APIs, and staff PII.",
+            "fix": "Deploy explicit `User-agent: GPTBot / CCBot / Bytespider` disallow rules on sensitive paths."
+        })
+    if not has_security_txt:
+        findings.append({
+            "id": "WS-RFC-113", "severity": "LOW", "deduct": 4,
+            "title": "Missing RFC 9116 `/.well-known/security.txt` disclosure contact",
+            "ai_hacker_vector": "Ethical researchers lack a direct channel to report exposures before malicious bots exploit them.",
+            "fix": "Publish `/.well-known/security.txt` with `Contact:` and `Expires:` fields."
+        })
+    return {"safe": len(findings) == 0, "findings": findings}
+
+
+def export_webshield_sarif(report: dict[str, Any]) -> str:
+    """Exports WebShield Pro v2.0 findings in OASIS SARIF v2.1.0 format for GitHub Code Scanning."""
+    results = []
+    for f in report.get("findings", []):
+        lvl = "error" if f["severity"] in ("CRITICAL", "HIGH") else "warning"
+        results.append({
+            "ruleId": f["id"],
+            "level": lvl,
+            "message": {"text": f"{f['title']} | Vector: {f['ai_hacker_vector']} | Fix: {f['fix']}"},
+            "locations": [{"physicalLocation": {"artifactLocation": {"uri": str(report.get("target", "webapp"))}}}]
+        })
+    return json.dumps({
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {"driver": {"name": "WebShield Pro Global", "version": "2.0.0", "informationUri": "https://github.com/dekantechnologies/webshield-pro"}},
+            "results": results
+        }]
+    }, indent=2)
+
 def generate_remediation_pack(report: dict[str, Any], company_name: str = "Client Organization") -> dict[str, str]:
     """Generates drop-in Cloudflare Anti-AI WAF rules, Nginx/Next.js configs & Bilingual Compliance HTML Certificate."""
     cf_waf = json.dumps({
-        "description": "WebShield Pro v1.0 — Anti-AI-Agentic-Hacker Cloudflare WAF Custom Ruleset",
+        "description": "WebShield Pro v2.0 — Anti-AI-Agentic-Hacker Cloudflare WAF Custom Ruleset",
         "rules": [
             {
                 "action": "block",
@@ -331,7 +431,7 @@ def generate_remediation_pack(report: dict[str, Any], company_name: str = "Clien
         ]
     }, indent=2)
 
-    nginx_conf = r"""# WebShield Pro v1.0 — Drop-in Nginx Anti-AI-Hacker & Global Privacy Hardening
+    nginx_conf = r"""# WebShield Pro v2.0 — Drop-in Nginx Anti-AI-Hacker & Global Privacy Hardening
 server_tokens off;
 add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
 add_header Content-Security-Policy "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self';" always;
@@ -400,12 +500,15 @@ location ~* \.(?:sql|bak|env|map|sqlite|pem)$ { deny all; return 404; }
         "cloudflare_anti_ai_waf_rules.json": cf_waf,
         "nginx_security_headers.conf": nginx_conf,
         "nextjs_security_config.json": nextjs_json,
+        "vercel.json": nextjs_json,
+        "robots_and_security_txt.txt": "User-agent: GPTBot\nDisallow: /api/\nDisallow: /admin/\nUser-agent: CCBot\nDisallow: /\n\n# /.well-known/security.txt\nContact: mailto:security@your-domain.com\nPreferred-Languages: en, zh\n",
+        "webshield_findings.sarif.json": export_webshield_sarif(report),
         "global_privacy_and_security_report.html": cert_html,
     }
 
 
-if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description="WebShield Pro v1.0 — Global Authorized Website Security & Privacy Auditor")
+def cli_main() -> None:
+    ap = argparse.ArgumentParser(description="WebShield Pro v2.0 — Global Authorized Website Security & Privacy Auditor")
     ap.add_argument("--local-project", help="Path to local web application source folder (100% offline)")
     ap.add_argument("--passive-url", help="Authorized HTTPS URL that you own or have permission to inspect passively")
     ap.add_argument("--i-own-or-have-permission", action="store_true", help="Mandatory legal ownership attestation")
@@ -423,3 +526,7 @@ if __name__ == "__main__":
                 with open(os.path.join(args.out_dir, fname), "w", encoding="utf-8") as wf:
                     wf.write(body)
         print(json.dumps(rep, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    cli_main()
