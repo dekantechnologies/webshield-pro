@@ -42,6 +42,18 @@ uvx --from git+https://github.com/dekantechnologies/webshield-pro webshield --lo
 ## Glama MCP Directory & Online Inspector
 Browse tools, inspect the security quality score, and test `webshield-pro` online via [Glama MCP Servers (`dekantechnologies/webshield-pro`)](https://glama.ai/mcp/servers/dekantechnologies/webshield-pro) and [MCP Inspector](https://glama.ai/mcp/inspector).
 
+
+### Open-Core MIT CLI vs Paid Commercial & Agency Suite (`$59` Company / `$249` Global Agency & MSP)
+
+| Capability | Free Open-Core Repo (`MIT`) | Paid Commercial & Agency Suite (`.zip` Instant Delivery) |
+|---|---|---|
+| Single-project Python & TypeScript Symbolic Taint CLI + Local MCP Server | Included | Included |
+| Baseline 7-file Cloudflare/Nginx/SARIF Output | Included | Included |
+| **White-Label Multi-Client Batch Portfolio Auditor + Posture Drift Monitor (`agency_portfolio_summary.csv`)** | — | **Included (`pro_suite/agency_whitelabel_and_batch_auditor.py`)** |
+| **Custom-Branded Bilingual (EN/繁中) Client Handover Certificates (`--agency-name`, `--brand-hex`)** | — | **Included (`pro_suite/`)** |
+| **Production Drop-In Next.js LLM Rate-Limit Middleware (`130/100 A+`), Supabase RLS SQL Lockdown & Daily Drift CI** | — | **Included (`hardening_templates/` — 6 production templates)** |
+| **Commercial / Unlimited Client White-Label License + Official Stripe Tax Invoice** | — | **Included (`$59` Company / `$249` Global Agency/MSP)** |
+
 ## Commercial Self-Serve Licenses (Instant Automated ZIP Redirect + Official Stripe Tax Invoice)
 - **[Single Company Global Hardening Kit (v3.1) — $59 USD](https://buy.stripe.com/eVqaEZ1rAd3F0Ip6iPe3e04)**
 - **[Global Web Agency, MSP & Outsourced Data-Processor Unlimited Client Domains Pack (v3.1) — $249 USD](https://buy.stripe.com/3cI00l6LU2p1bn3ePle3e05)**
