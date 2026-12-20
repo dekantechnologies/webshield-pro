@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-07-09/server.schema.json",
   "name": "io.github.dekantechnologies/webshield-pro",
   "description": "Authorized passive & pre-deploy Anti-AI-Hacker website auditor emitting Cloudflare WAF rules & GDPR/CCPA/PDPO compliance certificates.",
-  "version": "2.0.0",
+  "version": "3.1.0",
   "repository": {
     "url": "https://github.com/dekantechnologies/webshield-pro",
     "source": "github"
